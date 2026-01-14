@@ -11,6 +11,7 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Banner from '../../components/ui/Banner';
+import Footer from '../../components/layout/Footer';
 import imagePathService from '../../services/imageLocation/imagePath';
 
 // Add basic styles for routing control and map controls
@@ -490,16 +491,29 @@ const DeliveryDashboard = () => {
         showBanner('error', 'User information not found');
         return;
       }
+      
+      // OPTIMISTIC UPDATE: Immediately remove the order from readyOrders state
+      setReadyOrders(prevOrders => prevOrders.filter(order => order.orderId !== orderId));
+      setSelectedOrder(null);
+      
+      // Switch to "Picked Up" tab immediately
+      setActiveTab('PICKED_UP');
+      
+      // Update order status in background
       await apiService.updateOrderDeliveryStatus(orderId, 'PICKED_UP', userData.id);
-      showBanner('success', `Order #${orderId} picked up successfully!`);
-      // Refresh all order lists to ensure UI updates
+      
+      // Refresh all order lists to sync with backend
       await Promise.all([
         loadReadyOrders(),
         loadActiveOrders(),
         loadDeliveredOrders()
       ]);
+      
+      showBanner('success', `Order #${orderId} picked up successfully!`);
     } catch (error) {
       showBanner('error', `Failed to pickup order: ${error.message}`);
+      // Reload orders to restore original state if failed
+      loadReadyOrders();
     }
   };
 
@@ -518,34 +532,40 @@ const DeliveryDashboard = () => {
         return;
       }
       
-      // Update payment status to COMPLETED if it's PENDING or COD
-      if (order.paymentStatus && 
-          (order.paymentStatus === 'PENDING' || 
-           order.paymentStatus === 'CASH_ON_DELIVERY' || 
-           order.paymentStatus === 'COD') && 
-          order.paymentStatus !== 'COMPLETED') {
+      // OPTIMISTIC UPDATE: Immediately remove the order from activeOrders state
+      setActiveOrders(prevOrders => prevOrders.filter(order => order.orderId !== orderId));
+      setSelectedOrder(null);
+      setShowMap(false);
+      
+      // Switch to "Delivered" tab immediately
+      setActiveTab('DELIVERED');
+      
+      // Update payment status to COMPLETED only for CASH_ON_DELIVERY orders with PENDING status (in background)
+      if (order.paymentMethod === 'CASH_ON_DELIVERY' && order.paymentStatus === 'PENDING') {
         try {
           await apiService.updatePaymentStatus(orderId, userData.id, 'COMPLETED');
-          showBanner('success', `Payment status updated to COMPLETED for Order #${orderId}`);
+          console.log('Payment status updated to COMPLETED');
         } catch (paymentError) {
-          showBanner('error', `Failed to update payment status: ${paymentError.message}`);
+          console.error('Failed to update payment status:', paymentError);
           // Continue with delivery marking even if payment update fails
         }
       }
       
-      // Mark order as delivered
+      // Mark order as delivered in background
       await apiService.updateOrderDeliveryStatus(orderId, 'DELIVERED', userData.id);
-      showBanner('success', `Order #${orderId} delivered successfully!`);
       
-      // Refresh all order lists to ensure UI updates immediately
+      // Refresh all order lists to sync with backend
       await Promise.all([
         loadReadyOrders(),
         loadActiveOrders(),
         loadDeliveredOrders()
       ]);
-      setSelectedOrder(null);
+      
+      showBanner('success', `Order #${orderId} delivered successfully!`);
     } catch (error) {
       showBanner('error', `Failed to mark as delivered: ${error.message}`);
+      // Reload orders to restore original state if failed
+      loadActiveOrders();
     }
   };
 
@@ -625,9 +645,9 @@ const DeliveryDashboard = () => {
   // Enhanced status colors with light green gradients
   const getStatusColor = (status) => {
     switch (status) {
-      case 'READY': return 'bg-gradient-to-r from-green-400 to-emerald-500 text-white';
-      case 'PICKED_UP': return 'bg-gradient-to-r from-green-500 to-emerald-600 text-white';
-      case 'DELIVERED': return 'bg-gradient-to-r from-green-600 to-emerald-700 text-white';
+      case 'READY': return 'bg-gradient-to-r from-blue-400 to-indigo-500 text-white';
+      case 'PICKED_UP': return 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white';
+      case 'DELIVERED': return 'bg-gradient-to-r from-blue-600 to-indigo-700 text-white';
       case 'CANCELLED': return 'bg-gradient-to-r from-red-500 to-red-600 text-white';
       default: return 'bg-gradient-to-r from-gray-500 to-gray-600 text-white';
     }
@@ -636,7 +656,7 @@ const DeliveryDashboard = () => {
   // Payment status colors
   const getPaymentStatusColor = (paymentStatus) => {
     switch (paymentStatus) {
-      case 'COMPLETED': return 'bg-gradient-to-r from-green-500 to-emerald-600 text-white';
+      case 'COMPLETED': return 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white';
       case 'PENDING': return 'bg-gradient-to-r from-yellow-500 to-orange-500 text-white';
       case 'CASH_ON_DELIVERY': 
       case 'COD': return 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white';
@@ -715,7 +735,7 @@ const DeliveryDashboard = () => {
           onClick={() => setActiveTab(id)}
           className={`flex items-center justify-center space-x-2 px-3 sm:px-6 py-3 rounded-xl font-semibold transition-all duration-300 flex-1 min-h-[3rem] ${
             activeTab === id
-              ? 'bg-gradient-to-r from-green-400 to-emerald-500 text-white shadow-lg transform scale-105'
+              ? 'bg-gradient-to-r from-blue-400 to-indigo-500 text-white shadow-lg transform scale-105'
               : 'text-gray-600 hover:text-gray-900 hover:bg-white/80'
           }`}
         >
@@ -747,7 +767,7 @@ const DeliveryDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-100 via-emerald-100 to-teal-100">
+    <div className="min-h-screen bg-gradient-to-br from-blue-100 via-indigo-100 to-teal-100">
       {/* Location Tracker */}
       <LocationTracker onLocationUpdate={handleLocationUpdate} isTracking={isLocationTracking} />
       
@@ -764,7 +784,7 @@ const DeliveryDashboard = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <div className="w-12 h-12 bg-gradient-to-br from-green-400 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+              <div className="w-12 h-12 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
                 <Truck className="w-7 h-7 text-white" />
               </div>
               <div>
@@ -773,7 +793,7 @@ const DeliveryDashboard = () => {
                 </h1>
                 <p className="text-xs sm:text-sm text-gray-600">Welcome back, {user?.username}!</p>
                 {deliveryLocation && (
-                  <p className="text-xs text-green-600 mt-1 flex items-center">
+                  <p className="text-xs text-blue-600 mt-1 flex items-center">
                     📍 GPS Active: {deliveryLocation[0].toFixed(4)}, {deliveryLocation[1].toFixed(4)}
                   </p>
                 )}
@@ -785,7 +805,7 @@ const DeliveryDashboard = () => {
                 onClick={() => setShowProfileDropdown(!showProfileDropdown)}
                 className="flex items-center space-x-2 sm:space-x-3 p-2 rounded-2xl hover:bg-gray-50 transition-all duration-200"
               >
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-green-400 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
                   {user?.profilePicture ? (
                     <img 
                       src={user.profilePicture} 
@@ -800,15 +820,15 @@ const DeliveryDashboard = () => {
                 </div>
                 <div className="hidden sm:block text-left">
                   <div className="text-sm font-semibold text-gray-900">{user?.username || 'Delivery'}</div>
-                  <div className="text-xs text-green-600 font-medium uppercase tracking-wide">{user?.role || 'Delivery'}</div>
+                  <div className="text-xs text-blue-600 font-medium uppercase tracking-wide">{user?.role || 'Delivery'}</div>
                 </div>
               </button>
 
               {showProfileDropdown && (
                 <div className="absolute right-0 top-16 w-72 sm:w-80 bg-white rounded-3xl shadow-2xl border border-gray-100 z-50 overflow-hidden">
-                  <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-6 border-b border-gray-100">
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 border-b border-gray-100">
                     <div className="flex items-center space-x-4">
-                      <div className="w-16 h-16 bg-gradient-to-br from-green-400 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                      <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
                         {user?.profilePicture ? (
                           <img 
                             src={user.profilePicture} 
@@ -823,7 +843,7 @@ const DeliveryDashboard = () => {
                       </div>
                       <div className="flex-1">
                         <h3 className="text-lg font-bold text-gray-900">{user?.username || 'Delivery'}</h3>
-                        <p className="text-sm text-green-600 font-medium uppercase tracking-wide">{user?.role || 'Delivery'}</p>
+                        <p className="text-sm text-blue-600 font-medium uppercase tracking-wide">{user?.role || 'Delivery'}</p>
                         <p className="text-xs text-gray-600 mt-1">{user?.email}</p>
                       </div>
                     </div>
@@ -844,7 +864,7 @@ const DeliveryDashboard = () => {
                         </div>
                       )}
                       {deliveryLocation && (
-                        <div className="flex items-center space-x-3 text-sm text-green-600">
+                        <div className="flex items-center space-x-3 text-sm text-blue-600">
                           <Navigation className="w-4 h-4" />
                           <span>GPS: {deliveryLocation[0].toFixed(4)}, {deliveryLocation[1].toFixed(4)}</span>
                         </div>
@@ -880,7 +900,7 @@ const DeliveryDashboard = () => {
                   <h2 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center">
                     {activeTab === 'READY' && (
                       <>
-                        <Package className="w-6 h-6 mr-2 text-green-600" />
+                        <Package className="w-6 h-6 mr-2 text-blue-600" />
                         Ready for Pickup
                       </>
                     )}
@@ -908,7 +928,7 @@ const DeliveryDashboard = () => {
                     loadActiveOrders();
                     loadDeliveredOrders();
                   }} 
-                  className="flex items-center space-x-2 bg-gradient-to-r from-emerald-500 to-teal-600 text-white border-0 shadow-lg hover:shadow-xl"
+                  className="flex items-center space-x-2 bg-gradient-to-r from-indigo-500 to-teal-600 text-white border-0 shadow-lg hover:shadow-xl"
                 >
                   <RefreshCw className="w-4 h-4" />
                   <span>Refresh</span>
@@ -936,7 +956,7 @@ const DeliveryDashboard = () => {
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between mb-4 gap-3">
                         <div className="flex items-start space-x-3 flex-1">
-                          <div className="w-12 h-12 bg-gradient-to-br from-green-400 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0">
+                          <div className="w-12 h-12 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0">
                             <Package className="w-6 h-6 text-white" />
                           </div>
                           <div className="flex-1 min-w-0">
@@ -968,22 +988,22 @@ const DeliveryDashboard = () => {
                       
                       <div className="space-y-3 mb-6 bg-gray-50/50 rounded-xl p-3 sm:p-4">
                         <div className="flex items-start space-x-3 text-xs sm:text-sm">
-                          <div className="w-7 h-7 sm:w-8 sm:h-8 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                            <MapPin className="w-3 h-3 sm:w-4 sm:h-4 text-green-600" />
+                          <div className="w-7 h-7 sm:w-8 sm:h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <MapPin className="w-3 h-3 sm:w-4 sm:h-4 text-blue-600" />
                           </div>
                           <span className="text-gray-700 font-medium leading-tight flex-1">{order.deliveryLocation}</span>
                         </div>
                         <div className="flex items-center space-x-3 text-xs sm:text-sm">
-                          <div className="w-7 h-7 sm:w-8 sm:h-8 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                            <Phone className="w-3 h-3 sm:w-4 sm:h-4 text-green-600" />
+                          <div className="w-7 h-7 sm:w-8 sm:h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <Phone className="w-3 h-3 sm:w-4 sm:h-4 text-blue-600" />
                           </div>
                           <span className="text-gray-700 font-medium">{order.deliveryPhone}</span>
                         </div>
                         {order.paymentStatus && (
                           <div className="flex items-center space-x-3 text-xs sm:text-sm">
-                            <div className="w-7 h-7 sm:w-8 sm:h-8 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <div className="w-7 h-7 sm:w-8 sm:h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
                               {React.createElement(getPaymentStatusIcon(order.paymentStatus), { 
-                                className: "w-3 h-3 sm:w-4 sm:h-4 text-green-600" 
+                                className: "w-3 h-3 sm:w-4 sm:h-4 text-blue-600" 
                               })}
                             </div>
                             <span className="text-gray-700 font-medium">
@@ -1010,10 +1030,10 @@ const DeliveryDashboard = () => {
                             {order.orderItems.map((item, index) => (
                               <div key={item.orderItemId || index} className="flex items-center space-x-3 p-2 bg-white/70 rounded-lg border border-gray-100">
                                 <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 bg-gray-100">
-                                  {item.foodItem?.imagePath ? (
+                                  {item.product?.imagePath ? (
                                     <img 
-                                      src={imagePathService.getImageUrl(item.foodItem.imagePath)} 
-                                      alt={item.foodItem.name}
+                                      src={imagePathService.getImageUrl(item.product.imagePath)} 
+                                      alt={item.product.name}
                                       className="w-full h-full object-cover"
                                     />
                                   ) : (
@@ -1024,16 +1044,16 @@ const DeliveryDashboard = () => {
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <h5 className="font-medium text-gray-900 text-sm truncate">
-                                    {item.foodItem?.name || 'Food Item'}
+                                    {item.product?.name || 'Product'}
                                   </h5>
                                   <div className="flex items-center space-x-2 mt-0.5">
-                                    <span className="text-xs text-gray-500">NRs.{item.foodItem?.price || item.price}</span>
+                                    <span className="text-xs text-gray-500">NRs.{item.product?.price || item.price}</span>
                                     <span className="text-xs text-gray-400">×{item.quantity}</span>
                                   </div>
                                 </div>
                                 <div className="text-right flex-shrink-0">
                                   <div className="text-sm font-semibold text-gray-900">
-                                    NRs.{((item.foodItem?.price || item.price) * item.quantity).toFixed(2)}
+                                    NRs.{((item.product?.price || item.price) * item.quantity).toFixed(2)}
                                   </div>
                                 </div>
                               </div>
@@ -1046,7 +1066,7 @@ const DeliveryDashboard = () => {
                         {activeTab === 'READY' && (
                           <Button
                             size="sm"
-                            className="w-full bg-gradient-to-r from-green-500 to-emerald-600 text-white border-0 shadow-lg hover:shadow-xl text-xs sm:text-sm py-2.5 sm:py-2"
+                            className="w-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 shadow-lg hover:shadow-xl text-xs sm:text-sm py-2.5 sm:py-2"
                             onClick={(e) => {
                               e.stopPropagation();
                               handlePickupOrder(order.orderId);
@@ -1060,7 +1080,7 @@ const DeliveryDashboard = () => {
                           <div className="flex flex-col sm:flex-row gap-2">
                             <Button
                               size="sm"
-                              className="flex-1 bg-gradient-to-r from-green-400 to-emerald-500 text-white border-0 shadow-lg hover:shadow-xl text-xs sm:text-sm py-2.5 sm:py-2"
+                              className="flex-1 bg-gradient-to-r from-blue-400 to-indigo-500 text-white border-0 shadow-lg hover:shadow-xl text-xs sm:text-sm py-2.5 sm:py-2"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedOrder(order);
@@ -1072,7 +1092,7 @@ const DeliveryDashboard = () => {
                             </Button>
                             <Button
                               size="sm"
-                              className="flex-1 bg-gradient-to-r from-green-500 to-emerald-600 text-white border-0 shadow-lg hover:shadow-xl text-xs sm:text-sm py-2.5 sm:py-2"
+                              className="flex-1 bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 shadow-lg hover:shadow-xl text-xs sm:text-sm py-2.5 sm:py-2"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleMarkDelivered(order.orderId);
@@ -1107,25 +1127,25 @@ const DeliveryDashboard = () => {
 
           {/* Enhanced Map Panel */}
           <div className="space-y-6">
-            <Card className="p-4 sm:p-6 bg-gradient-to-br from-white to-green-50/50 border-green-200/50 shadow-lg">
+            <Card className="p-4 sm:p-6 bg-gradient-to-br from-white to-blue-50/50 border-blue-200/50 shadow-lg">
               <div className="flex flex-col gap-4 mb-6">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex-1">
                     <h2 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center">
-                      <Navigation className="w-6 h-6 mr-2 text-green-600" />
+                      <Navigation className="w-6 h-6 mr-2 text-blue-600" />
                       Live Tracking Map
                     </h2>
                     {routeInfo && (
                       <div className="flex flex-wrap gap-4 mt-2 text-sm">
                         <div className="flex items-center space-x-1">
-                          <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                          <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
                           <span className="font-medium">Distance:</span> 
-                          <span className="text-green-600 font-bold">{routeInfo.distance} km</span>
+                          <span className="text-blue-600 font-bold">{routeInfo.distance} km</span>
                         </div>
                         <div className="flex items-center space-x-1">
-                          <Clock className="w-3 h-3 text-green-600" />
+                          <Clock className="w-3 h-3 text-blue-600" />
                           <span className="font-medium">ETA:</span> 
-                          <span className="text-green-600 font-bold">{routeInfo.time} min</span>
+                          <span className="text-blue-600 font-bold">{routeInfo.time} min</span>
                         </div>
                       </div>
                     )}
@@ -1139,7 +1159,7 @@ const DeliveryDashboard = () => {
                         className={`flex items-center space-x-2 shadow-lg font-semibold px-4 py-2 w-full xs:min-w-[140px] justify-center transition-all duration-300 ${
                           isLocationTracking 
                             ? 'bg-gradient-to-r from-red-500 to-pink-600 text-white border-0 hover:from-red-600 hover:to-pink-700 hover:scale-105' 
-                            : 'bg-gradient-to-r from-green-500 to-emerald-600 text-white border-0 hover:from-green-600 hover:to-emerald-700 hover:scale-105'
+                            : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 hover:from-blue-600 hover:to-indigo-700 hover:scale-105'
                         }`}
                         onClick={toggleLocationTracking}
                       >
@@ -1149,18 +1169,18 @@ const DeliveryDashboard = () => {
                         </span>
                       </Button>
                       {isLocationTracking && (
-                        <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full animate-ping"></div>
+                        <div className="absolute -top-1 -right-1 w-3 h-3 bg-blue-500 rounded-full animate-ping"></div>
                       )}
                     </div>
                     
                     <div className="flex items-center gap-2 w-full xs:w-auto justify-center">
                       <div className={`w-3 h-3 rounded-full ${
-                        isLocationTracking ? 'bg-green-500 animate-pulse' : 'bg-gray-400'
+                        isLocationTracking ? 'bg-blue-500 animate-pulse' : 'bg-gray-400'
                       }`}></div>
                       <Badge 
                         className={`px-3 py-2 shadow-lg font-semibold text-xs transition-all duration-300 ${
                           isLocationTracking 
-                            ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white' 
+                            ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white' 
                             : 'bg-gradient-to-r from-red-500 to-red-600 text-white'
                         }`}
                       >
@@ -1241,8 +1261,8 @@ const DeliveryDashboard = () => {
                 </div>
               ) : (
                 <div className="h-96 flex flex-col items-center justify-center border border-gray-200 rounded-2xl bg-gradient-to-br from-gray-50 to-gray-100">
-                  <div className="w-20 h-20 bg-gradient-to-br from-green-100 to-emerald-100 rounded-full flex items-center justify-center mb-6">
-                    <Navigation className="w-10 h-10 text-green-600" />
+                  <div className="w-20 h-20 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-full flex items-center justify-center mb-6">
+                    <Navigation className="w-10 h-10 text-blue-600" />
                   </div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">Map Ready</h3>
                   <p className="text-gray-600 text-center px-4">
@@ -1266,6 +1286,9 @@ const DeliveryDashboard = () => {
           </div>
         </div>
       </main>
+      <div className="mt-12">
+        <Footer />
+      </div>
     </div>
   );
 };

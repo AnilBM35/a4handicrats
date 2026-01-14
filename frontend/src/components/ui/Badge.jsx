@@ -9,9 +9,9 @@ const Badge = ({
   const baseClasses = 'inline-flex items-center font-medium rounded-full';
   
   const variantClasses = {
-    primary: 'bg-gradient-to-r from-green-100 to-emerald-100 text-green-800 border border-green-200',
-    secondary: 'bg-gradient-to-r from-emerald-100 to-teal-100 text-emerald-800 border border-emerald-200',
-    success: 'bg-gradient-to-r from-green-500 to-emerald-600 text-white',
+    primary: 'bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-800 border border-blue-200',
+    secondary: 'bg-gradient-to-r from-indigo-100 to-blue-100 text-indigo-800 border border-indigo-200',
+    success: 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white',
     warning: 'bg-gradient-to-r from-yellow-500 to-orange-500 text-white',
     error: 'bg-gradient-to-r from-red-500 to-red-600 text-white',
     danger: 'bg-gradient-to-r from-red-500 to-red-600 text-white',

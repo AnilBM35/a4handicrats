@@ -9,10 +9,10 @@
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.example</groupId>
-	<artifactId>gharkoswad</artifactId>
+	<artifactId>a4handicraft</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>gharkoswad</name>
-	<description>Rest api for gharkoswad </description>
+	<name>a4handicraft</name>
+	<description>REST API for A4 Handicraft - Premium Handicraft Products Platform</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -94,11 +94,14 @@
 	   	<artifactId>spring-boot-configuration-processor</artifactId>
 	   	<optional>true</optional>
 	   </dependency>
+	   <!-- spring-dotenv removed due to file permission issues -->
+	   <!--
 	   <dependency>
 		    <groupId>me.paulschwarz</groupId>
 		    <artifactId>spring-dotenv</artifactId>
 		    <version>4.0.0</version>
 		</dependency>
+		-->
 	</dependencies>
 
 	<build>

@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Filter, Star, Plus, Heart, Clock, Users, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, Filter, Star, Plus, Heart, Clock, Users, ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import { apiService } from '../api/apiService'; 
 import imagePathService from '../services/imageLocation/imagePath'; 
 import { toast } from 'react-toastify';
-import { useNavigate } from 'react-router-dom';
-import { useCart } from '../context/CartContext'; // Verify this path
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useFavorites } from '../context/FavoritesContext';
 
 // Description component with read more functionality
 const DescriptionWithReadMore = ({ description }) => {
@@ -58,7 +60,7 @@ const DescriptionWithReadMore = ({ description }) => {
       {isTruncated && (
         <button
           onClick={() => setIsExpanded(!isExpanded)}
-          className="text-green-600 hover:text-green-700 font-medium text-sm flex items-center space-x-1 mt-2 transition-colors duration-200"
+          className="text-blue-600 hover:text-blue-700 font-medium text-sm flex items-center space-x-1 mt-2 transition-colors duration-200"
         >
           {isExpanded ? (
             <>
@@ -78,19 +80,29 @@ const DescriptionWithReadMore = ({ description }) => {
 };
 
 const Menu = () => {
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchParams] = useSearchParams();
+  const categoryFromUrl = searchParams.get('category') || 'all';
+  
+  const [selectedCategory, setSelectedCategory] = useState(categoryFromUrl);
   const [searchTerm, setSearchTerm] = useState('');
   const [menuItems, setMenuItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const { addToCart } = useCart();
+  const { user, isAuthenticated } = useAuth();
+  const { toggleFavorite, isFavorite } = useFavorites();
   const navigate = useNavigate();
 
+  // Update category when URL parameter changes
   useEffect(() => {
-    const fetchFoods = async () => {
+    setSelectedCategory(categoryFromUrl);
+  }, [categoryFromUrl]);
+
+  useEffect(() => {
+    const fetchProducts = async () => {
       try {
         setLoading(true);
-        const response = await apiService.getAllFoods();
+        const response = await apiService.getAllProducts();
         console.log('API Response:', response);
         const items = Array.isArray(response?.data?.data)
           ? response.data.data
@@ -101,51 +113,69 @@ const Menu = () => {
           if (!item.id) {
             console.warn('Item missing id:', item);
           } else {
-            console.log('Fetched food item ID:', item.id);
+            console.log('Fetched product item ID:', item.id);
           }
           return item;
         });
         setMenuItems(itemsWithIds);
         setError(null);
       } catch (err) {
-        setError(err.message || 'Failed to fetch menu items');
+        setError(err.message || 'Failed to fetch products');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchFoods();
+    fetchProducts();
   }, []);
 
   const categories = [
-    { id: 'all', name: 'All Items', count: menuItems.length },
-    { id: 'main', name: 'Main Dishes', count: menuItems.filter(item => item.category === 'main').length },
-    { id: 'breakfast', name: 'Breakfast', count: menuItems.filter(item => item.category === 'breakfast').length },
-    { id: 'dessert', name: 'Desserts', count: menuItems.filter(item => item.category === 'dessert').length },
-    { id: 'beverages', name: 'Beverages', count: menuItems.filter(item => item.category === 'beverages').length },
+    { id: 'all', name: 'All Products', count: menuItems.length },
+    { id: 'silk', name: 'Silk Products', count: menuItems.filter(item => item.category === 'silk' || item.category === 'main').length },
+    { id: 'hemp', name: 'Hemp Products', count: menuItems.filter(item => item.category === 'hemp' || item.category === 'breakfast').length },
+    { id: 'cotton', name: 'Cotton Products', count: menuItems.filter(item => item.category === 'cotton' || item.category === 'dessert').length },
+    { id: 'mixed', name: 'Mixed Materials', count: menuItems.filter(item => item.category === 'mixed' || item.category === 'beverages').length },
   ];
 
   const filteredItems = menuItems.filter(item => {
-    const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory;
+    let matchesCategory = selectedCategory === 'all';
+    if (!matchesCategory) {
+      // Map old categories to new material-based categories
+      const categoryMap = {
+        'silk': ['silk', 'main'],
+        'hemp': ['hemp', 'breakfast'],
+        'cotton': ['cotton', 'dessert'],
+        'mixed': ['mixed', 'beverages']
+      };
+      matchesCategory = categoryMap[selectedCategory]?.includes(item.category);
+    }
     const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          item.description.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
+  const handleProductClick = (item) => {
+    // Navigate to product detail page
+    navigate(`/product/${item.id}`);
+  };
+
   const handleAddToCart = async (item) => {
-    try {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
-      const userId = user.id;
-      console.log('Adding to cart:', { userId, foodId: item.id, quantity: 1 });
-      if (!userId) {
-        toast.error('Please log in to add items to cart');
+    // If not authenticated, save current page and redirect to login
+    if (!isAuthenticated) {
+      toast.error('Please login to add items to cart', { autoClose: 3000 });
+      // Save current page URL to redirect back after login
+      localStorage.setItem('redirectAfterLogin', window.location.pathname);
+      setTimeout(() => {
         navigate('/login');
-        return;
-      }
+      }, 1500);
+      return;
+    }
+    
+    try {
+      // CartContext will handle adding to cart
       await addToCart({ ...item, id: item.id }, 1);
-      toast.success(`${item.name} added to cart!`);
     } catch (err) {
-      toast.error('Failed to add item to cart');
+      // Error already handled in CartContext with toast
       console.error('Error adding to cart:', err);
     }
   };
@@ -153,7 +183,7 @@ const Menu = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 py-8 flex items-center justify-center">
-        <p className="text-lg text-gray-600">Loading menu items...</p>
+        <p className="text-lg text-gray-600">Loading products...</p>
       </div>
     );
   }
@@ -175,12 +205,12 @@ const Menu = () => {
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-2">Our Menu</h1>
-              <p className="text-xl text-gray-600">Discover authentic homemade dishes crafted with love</p>
+              <h1 className="text-4xl lg:text-5xl font-bold text-gray-900 mb-2">Our Collection</h1>
+              <p className="text-xl text-gray-600">Discover premium handicraft products with quality guarantee</p>
             </div>
             <div className="flex items-center space-x-4">
-              <Badge variant="success">
-                🔥 {menuItems.length} Fresh Items Available
+              <Badge variant="primary">
+                🎨 {menuItems.length} Quality Products Available
               </Badge>
             </div>
           </div>
@@ -193,10 +223,10 @@ const Menu = () => {
                 <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-6 h-6" />
                 <input
                   type="text"
-                  placeholder="Search for delicious dishes..."
+                  placeholder="Search for handicraft products..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-12 pr-4 py-4 text-lg border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  className="w-full pl-12 pr-4 py-4 text-lg border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
               <button className="flex items-center space-x-2 px-6 py-4 border border-gray-200 rounded-2xl hover:bg-gray-50 transition-colors duration-200">
@@ -213,7 +243,7 @@ const Menu = () => {
                 onClick={() => setSelectedCategory(category.id)}
                 className={`px-6 py-3 rounded-full font-medium transition-all duration-200 ${
                   selectedCategory === category.id
-                    ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg'
+                    ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg'
                     : 'bg-white text-gray-700 hover:bg-gray-50 border border-gray-200 hover:shadow-md'
                 }`}
               >
@@ -227,7 +257,10 @@ const Menu = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {filteredItems.map((item) => (
             <Card key={item.id} className="overflow-hidden group h-full flex flex-col" hover>
-              <div className="relative">
+              <div 
+                className="relative cursor-pointer"
+                onClick={() => handleProductClick(item)}
+              >
                 <img
                   src={imagePathService.getImageUrl(item.imagePath || item.image)}
                   alt={item.name}
@@ -245,8 +278,20 @@ const Menu = () => {
                     </Badge>
                   )}
                 </div>
-                <button className="absolute top-4 right-4 w-10 h-10 bg-white/90 rounded-full flex items-center justify-center hover:bg-white transition-colors duration-200">
-                  <Heart className="w-5 h-5 text-gray-600 hover:text-red-500" />
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleFavorite(item);
+                  }}
+                  className="absolute top-4 right-4 w-10 h-10 bg-white/90 rounded-full flex items-center justify-center hover:bg-white transition-colors duration-200"
+                >
+                  <Heart 
+                    className={`w-5 h-5 transition-colors ${
+                      isFavorite(item.id) 
+                        ? 'text-red-500 fill-red-500' 
+                        : 'text-gray-600 hover:text-red-500'
+                    }`} 
+                  />
                 </button>
               </div>
               
@@ -294,11 +339,11 @@ const Menu = () => {
                     <p className="text-sm text-gray-500">{item.reviews || 0} reviews</p>
                   </div>
                   <Button
-                    onClick={() => handleAddToCart(item)}
+                    onClick={() => navigate(`/product/${item.id}`)}
                     className="w-full flex items-center justify-center space-x-2 py-3"
                   >
-                    <Plus className="w-4 h-4" />
-                    <span>Add to Cart</span>
+                    <Eye className="w-4 h-4" />
+                    <span>View Details</span>
                   </Button>
                 </div>
               </div>

@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { apiService } from '../api/apiService';
 import imagePathService from '../services/imageLocation/imagePath';
+import { toast } from 'react-toastify';
+import { useAuth } from './AuthContext';
 
 const CartContext = createContext(undefined);
 
@@ -17,27 +19,37 @@ export const CartProvider = ({ children }) => {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const token = localStorage.getItem('token');
+  
+  // Use AuthContext for reactive user state
+  const { user, token, isAuthenticated } = useAuth();
+  
+  // Ensure userId is a valid number
+  const userId = user?.id && !isNaN(Number(user.id)) ? Number(user.id) : null;
 
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
-  const userId = user.id;
-
+  // Fetch cart items when user logs in, clear when logs out
   useEffect(() => {
     const fetchCartItems = async () => {
-      if (!userId) return;
+      // If no user is authenticated, clear the cart
+      if (!isAuthenticated || !userId) {
+        setCartItems([]);
+        return;
+      }
+      
       setLoading(true);
       setError(null);
       try {
         const result = await apiService.getCartItems(userId, token);
         setCartItems(result || []);
       } catch (err) {
+        console.error('Failed to load cart:', err);
         setError(err.message || 'Failed to load cart');
+        setCartItems([]); // Clear cart on error
       } finally {
         setLoading(false);
       }
     };
     fetchCartItems();
-  }, [userId, token]);
+  }, [userId, token, isAuthenticated]); // Watch for authentication changes
 
   const syncCartWithAPI = async () => {
     if (!userId) return;
@@ -54,79 +66,136 @@ export const CartProvider = ({ children }) => {
   };
 
   const addToCart = async (item, quantity = 1) => {
-    if (!userId) {
-      setError('User not authenticated');
+    // Check if user is authenticated (page-level already handles redirect)
+    if (!isAuthenticated || !userId) {
+      setError('Please login to add items to cart');
       return;
     }
     setLoading(true);
     setError(null);
     try {
+      // Extract quantity from item if passed as object, otherwise use parameter
+      const actualQuantity = item.quantity || quantity;
       const itemWithImage = {
         ...item,
         imageUrl: item.imagePath ? imagePathService.getImageUrl(item.imagePath) : 
                   item.image ? imagePathService.getImageUrl(item.image) : null,
-        quantity,
+        quantity: actualQuantity,
       };
-      console.log('Adding item with foodId:', item.id); // Log the foodId being passed
-      const response = await apiService.addToCart(userId, item.id, quantity, token);
+      const size = item.selectedSize || item.size || null;
+      console.log('Adding item with foodId:', item.id, 'size:', size, 'quantity:', actualQuantity);
+      const response = await apiService.addToCart(userId, item.id, actualQuantity, size, token);
       if (response.status === 'success') {
         await syncCartWithAPI();
+        toast.success('Item added to cart successfully!', {
+          position: 'top-right',
+          autoClose: 2000,
+        });
       } else {
         throw new Error(response.message || 'Failed to add item');
       }
     } catch (err) {
-      setError(err.message || 'Failed to add item to cart');
+      const errorMsg = err.message || 'Failed to add item to cart';
+      setError(errorMsg);
+      toast.error(errorMsg, {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  const removeFromCart = async (foodId) => {
-    if (!userId) {
+  const removeFromCart = async (cartItemId) => {
+    if (!isAuthenticated || !userId) {
       setError('User not authenticated');
+      toast.error('Please login to manage cart items', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      await apiService.deleteCartItem(userId, foodId, token);
+      await apiService.deleteCartItem(cartItemId, token);
       await syncCartWithAPI();
+      toast.success('Item removed from cart', {
+        position: 'top-right',
+        autoClose: 2000,
+      });
     } catch (err) {
-      setError(err.message || 'Failed to remove item from cart');
+      const errorMsg = err.message || 'Failed to remove item from cart';
+      setError(errorMsg);
+      toast.error(errorMsg, {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  const updateQuantity = async (foodId, quantity) => {
-    if (!userId) {
+  const updateQuantity = async (cartItemId, quantity) => {
+    if (!isAuthenticated || !userId) {
       setError('User not authenticated');
+      toast.error('Please login to manage cart items', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
       return;
     }
     if (quantity <= 0) {
-      await removeFromCart(foodId);
+      await removeFromCart(cartItemId);
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const currentItem = cartItems.find(item => item.foodId === foodId);
+      const currentItem = cartItems.find(item => item.id === cartItemId);
       if (quantity > (currentItem?.quantity || 0)) {
-        await apiService.increaseCartQuantity(userId, foodId, token);
+        await apiService.increaseCartQuantity(cartItemId, token);
       } else {
-        await apiService.decreaseCartQuantity(userId, foodId, token);
+        await apiService.decreaseCartQuantity(cartItemId, token);
       }
       await syncCartWithAPI();
+      toast.success('Cart updated successfully', {
+        position: 'top-right',
+        autoClose: 1500,
+      });
     } catch (err) {
-      setError(err.message || 'Failed to update quantity');
+      const errorMsg = err.message || 'Failed to update quantity';
+      setError(errorMsg);
+      
+      // Better error handling for stock-related errors
+      if (errorMsg.includes('available in stock') || errorMsg.includes('out of stock') || errorMsg.includes('Only')) {
+        // It's a stock limitation error - show as warning
+        toast.warning(errorMsg, {
+          position: 'top-right',
+          autoClose: 4000,
+        });
+      } else {
+        // Other errors
+        toast.error(errorMsg, {
+          position: 'top-right',
+          autoClose: 3000,
+        });
+      }
+      
+      // Refresh cart to show correct quantities
+      await syncCartWithAPI();
     } finally {
       setLoading(false);
     }
   };
 
   const clearCart = async () => {
-    if (!userId) {
+    if (!isAuthenticated || !userId) {
       setError('User not authenticated');
+      toast.error('Please login to manage cart', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
       return;
     }
     setLoading(true);
@@ -136,9 +205,18 @@ export const CartProvider = ({ children }) => {
       await apiService.clearCart(userId, token);
       setCartItems([]);
       console.log('Cart cleared successfully');
+      toast.success('Cart cleared successfully', {
+        position: 'top-right',
+        autoClose: 2000,
+      });
     } catch (err) {
       console.error('Failed to clear cart:', err);
-      setError(err.message || 'Failed to clear cart');
+      const errorMsg = err.message || 'Failed to clear cart';
+      setError(errorMsg);
+      toast.error(errorMsg, {
+        position: 'top-right',
+        autoClose: 3000,
+      });
       throw err; // Re-throw to allow calling code to handle
     } finally {
       setLoading(false);

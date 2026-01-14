@@ -4,10 +4,10 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class GharkoswadApplication {
+public class A4HandicraftApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(GharkoswadApplication.class, args);
+		SpringApplication.run(A4HandicraftApplication.class, args);
 	}
 
 }

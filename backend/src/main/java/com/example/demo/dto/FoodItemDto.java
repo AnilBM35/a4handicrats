@@ -25,10 +25,15 @@ public class FoodItemDto {
 
     private String imagePath;
 
+    private Set<String> imagePaths = new HashSet<>();
+
     private String preparationTime;
 
-    @NotEmpty(message = "Tags cannot be empty")
-    private Set<String> tags;
+    private String sizes; // JSON string storing size availability and stock
+
+    private String category; // e.g., "silk", "hemp", "cotton", "mixed"
+
+    private Set<String> tags; // Optional tags field
 
     @DecimalMin(value = "0.0", message = "Discount percentage must be at least 0")
     @DecimalMax(value = "100.0", message = "Discount percentage must not exceed 100")
@@ -77,8 +82,14 @@ public class FoodItemDto {
     public void setAvailable(Boolean available) { this.available = available != null ? available : false; }
     public String getImagePath() { return imagePath; }
     public void setImagePath(String imagePath) { this.imagePath = imagePath != null ? imagePath : ""; }
+    public Set<String> getImagePaths() { return imagePaths != null ? imagePaths : new HashSet<>(); }
+    public void setImagePaths(Set<String> imagePaths) { this.imagePaths = imagePaths != null ? new HashSet<>(imagePaths) : new HashSet<>(); }
     public String getPreparationTime() { return preparationTime; }
     public void setPreparationTime(String preparationTime) { this.preparationTime = preparationTime != null ? preparationTime : ""; }
+    public String getSizes() { return sizes; }
+    public void setSizes(String sizes) { this.sizes = sizes; }
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
     public Set<String> getTags() { return tags != null ? new HashSet<>(tags) : new HashSet<>(); }
     public void setTags(Set<String> tags) { this.tags = tags != null && !tags.isEmpty() ? new HashSet<>(tags) : new HashSet<>(); }
     public Double getDiscountPercentage() { return discountPercentage; }

@@ -9,8 +9,7 @@ import {
   Package, 
   Truck, 
   Home, 
-  ChefHat, 
-  Utensils,
+  Box,
   Navigation,
   Timer,
   User,
@@ -905,20 +904,20 @@ const OrderTracking = () => {
         description: 'Your order has been confirmed and is being prepared'
       },
       'PREPARING': { 
-        label: 'Preparing Food', 
+        label: 'Preparing Product', 
         color: 'warning', 
-        icon: ChefHat, 
+        icon: Box, 
         bgColor: 'bg-orange-50', 
         textColor: 'text-orange-800',
-        description: 'Our chef is preparing your delicious meal'
+        description: 'Your product is being prepared for delivery'
       },
       'READY': { 
         label: 'Ready for Pickup', 
         color: 'success', 
-        icon: Utensils, 
-        bgColor: 'bg-green-50', 
-        textColor: 'text-green-800',
-        description: 'Your food is ready and waiting for pickup'
+        icon: Package, 
+        bgColor: 'bg-blue-50', 
+        textColor: 'text-blue-800',
+        description: 'Your product is ready and waiting for pickup'
       },
       'PICKED_UP': { 
         label: 'Out for Delivery', 
@@ -926,14 +925,14 @@ const OrderTracking = () => {
         icon: Truck, 
         bgColor: 'bg-blue-50', 
         textColor: 'text-blue-800',
-        description: 'Your food is on its way to you'
+        description: 'Your product is on its way to you'
       },
       'DELIVERED': { 
         label: 'Delivered', 
         color: 'success', 
         icon: Home, 
-        bgColor: 'bg-green-50', 
-        textColor: 'text-green-800',
+        bgColor: 'bg-blue-50', 
+        textColor: 'text-blue-800',
         description: 'Your order has been successfully delivered'
       },
       'CANCELLED': { 
@@ -977,16 +976,16 @@ const OrderTracking = () => {
     },
     { 
       key: 'PREPARING', 
-      label: 'Preparing Food', 
-      icon: ChefHat,
-      description: 'Chef is preparing your meal',
+      label: 'Preparing Product', 
+      icon: Box,
+      description: 'Product is being prepared',
       time: 'Now'
     },
     { 
       key: 'READY', 
       label: 'Ready for Pickup', 
-      icon: Utensils,
-      description: 'Food is ready for delivery',
+      icon: Package,
+      description: 'Product is ready for delivery',
       time: ''
     },
     { 
@@ -1350,10 +1349,10 @@ const OrderTracking = () => {
                 {routeInfo && driverLocation && order.status !== 'DELIVERED' && (
                   <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl border-2 border-gray-200">
                     <div className="flex items-center justify-center space-x-2 bg-white rounded-lg py-3 px-3 border border-gray-200 shadow-sm">
-                      <div className="w-4 h-4 bg-emerald-500 rounded-full"></div>
+                      <div className="w-4 h-4 bg-indigo-500 rounded-full"></div>
                       <div className="text-center">
                         <p className="text-xs text-gray-600 font-medium">Distance</p>
-                        <p className="text-sm lg:text-base text-emerald-600 font-bold">{routeInfo.distance} km</p>
+                        <p className="text-sm lg:text-base text-indigo-600 font-bold">{routeInfo.distance} km</p>
                       </div>
                     </div>
                     <div className="flex items-center justify-center space-x-2 bg-white rounded-lg py-3 px-3 border border-gray-200 shadow-sm">
@@ -1475,7 +1474,7 @@ const OrderTracking = () => {
                       {/* Connection Line */}
                       {index < orderSteps.length - 1 && (
                         <div className={`absolute left-5 lg:left-6 top-11 lg:top-12 w-0.5 h-12 lg:h-16 ${
-                          isCompleted ? 'bg-emerald-500' : 'bg-gray-200'
+                          isCompleted ? 'bg-indigo-500' : 'bg-gray-200'
                         }`}></div>
                       )}
                       
@@ -1483,7 +1482,7 @@ const OrderTracking = () => {
                         {/* Step Icon */}
                         <div className={`w-10 h-10 lg:w-12 lg:h-12 rounded-full flex items-center justify-center flex-shrink-0 ${
                           isCompleted 
-                            ? 'bg-emerald-500 text-white shadow-lg' 
+                            ? 'bg-indigo-500 text-white shadow-lg' 
                             : 'bg-gray-200 text-gray-400'
                         }`}>
                           {isCompleted ? (
@@ -1497,7 +1496,7 @@ const OrderTracking = () => {
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between">
                             <h3 className={`text-base lg:text-lg font-semibold mb-1 ${
-                              isCurrent ? 'text-emerald-600' : isCompleted ? 'text-gray-900' : 'text-gray-400'
+                              isCurrent ? 'text-indigo-600' : isCompleted ? 'text-gray-900' : 'text-gray-400'
                             }`}>
                               {step.label}
                             </h3>
@@ -1506,16 +1505,16 @@ const OrderTracking = () => {
                             )}
                           </div>
                                                      <p className={`text-xs lg:text-sm ${
-                             isCurrent ? 'text-emerald-600' : isCompleted ? 'text-gray-700' : 'text-gray-400'
+                             isCurrent ? 'text-indigo-600' : isCompleted ? 'text-gray-700' : 'text-gray-400'
                            }`}>
                             {step.description}
                           </p>
                           
                           {/* Current step indicator */}
                           {isCurrent && (
-                                                         <div className="mt-2 flex items-center space-x-2 bg-emerald-50 px-3 py-1 rounded-full w-fit">
-                               <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
-                               <span className="text-xs lg:text-sm text-emerald-600 font-medium">In Progress</span>
+                                                         <div className="mt-2 flex items-center space-x-2 bg-indigo-50 px-3 py-1 rounded-full w-fit">
+                               <div className="w-2 h-2 bg-indigo-500 rounded-full animate-pulse"></div>
+                               <span className="text-xs lg:text-sm text-indigo-600 font-medium">In Progress</span>
                              </div>
                           )}
                         </div>
@@ -1539,7 +1538,7 @@ const OrderTracking = () => {
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-gray-100">
                   <span className="text-gray-600 text-sm lg:text-base">Total Amount</span>
-                  <span className="font-bold text-lg lg:text-xl text-green-600">NRs.{order.amount?.toFixed(2)}</span>
+                  <span className="font-bold text-lg lg:text-xl text-blue-600">NRs.{order.amount?.toFixed(2)}</span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-gray-100">
                   <span className="text-gray-600 text-sm lg:text-base">Payment Method</span>
@@ -1583,18 +1582,18 @@ const OrderTracking = () => {
             </Card>
 
             {/* Estimated Delivery */}
-            <Card className="p-4 lg:p-6 border-2 border-gray-300 shadow-lg bg-emerald-50">
+            <Card className="p-4 lg:p-6 border-2 border-gray-300 shadow-lg bg-indigo-50">
                               <div className="flex flex-col sm:flex-row sm:items-center space-y-3 sm:space-y-0 sm:space-x-3 mb-4">
-                  <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center mx-auto sm:mx-0">
-                    <Timer className="w-6 h-6 text-emerald-600" />
+                  <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mx-auto sm:mx-0">
+                    <Timer className="w-6 h-6 text-indigo-600" />
                   </div>
                 <div className="text-center sm:text-left">
                   <h3 className="font-semibold text-gray-900 text-base lg:text-lg">Estimated Delivery</h3>
-                  <p className="text-xs lg:text-sm text-gray-600">Your food will arrive soon</p>
+                  <p className="text-xs lg:text-sm text-gray-600">Your product will arrive soon</p>
                 </div>
               </div>
                               <div className="text-center bg-white rounded-xl py-4 px-3 border border-gray-200 shadow-sm">
-                  <p className="text-2xl lg:text-3xl font-bold text-emerald-600 mb-2">
+                  <p className="text-2xl lg:text-3xl font-bold text-indigo-600 mb-2">
                   {order.status === 'DELIVERED' 
                     ? 'Delivered!' 
                     : (routeInfo && driverLocation 
@@ -1629,8 +1628,8 @@ const OrderTracking = () => {
                   </div>
                 </div>
                 <div className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
-                  <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <Phone className="w-4 h-4 text-green-600" />
+                  <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <Phone className="w-4 h-4 text-blue-600" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-gray-900 text-sm lg:text-base mb-1">Contact Number</p>
@@ -1645,23 +1644,24 @@ const OrderTracking = () => {
               <h2 className="text-lg lg:text-xl font-bold text-gray-900 mb-4 text-center lg:text-left">Order Items</h2>
               <div className="space-y-3 max-h-64 lg:max-h-80 overflow-y-auto">
                 {order.orderItems?.map((orderItem, index) => {
-                  const foodItem = orderItem.foodItem;
+                  const product = orderItem.product || orderItem.foodItem || {};
+                  const imagePath = product.imagePaths?.[0] || product.imagePath || '';
                   return (
                     <div key={orderItem.id || `order-item-${index}`} className="flex items-center space-x-3 p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200">
                       <img
-                        src={imagePathService.getImageUrl(foodItem.imagePath)}
-                        alt={foodItem.name}
+                        src={imagePath ? imagePathService.getImageUrl(imagePath) : 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'}
+                        alt={product.name || 'Product'}
                         className="w-14 h-14 lg:w-16 lg:h-16 rounded-lg object-cover flex-shrink-0"
-                        onError={(e) => { e.target.src = '/placeholder-image.jpg'; }}
+                        onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'; }}
                       />
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-semibold text-gray-900 text-sm lg:text-base truncate">{foodItem.name}</h4>
-                        <p className="text-xs lg:text-sm text-gray-600 mb-1">Qty: {orderItem.quantity}</p>
-                        <p className="text-xs text-gray-500">NRs.{foodItem.price?.toFixed(2)} each</p>
+                        <h4 className="font-semibold text-gray-900 text-sm lg:text-base truncate">{product.name || 'Product'}</h4>
+                        <p className="text-xs lg:text-sm text-gray-600 mb-1">Qty: {orderItem.quantity || 1}</p>
+                        <p className="text-xs text-gray-500">NRs.{(product.price || 0).toFixed(2)} each</p>
                       </div>
                                              <div className="text-right flex-shrink-0">
-                         <p className="font-bold text-sm lg:text-base text-emerald-600">
-                           NRs.{(foodItem.price * orderItem.quantity)?.toFixed(2)}
+                         <p className="font-bold text-sm lg:text-base text-indigo-600">
+                           NRs.{((product.price || 0) * (orderItem.quantity || 1)).toFixed(2)}
                          </p>
                       </div>
                     </div>
@@ -1681,8 +1681,8 @@ const OrderTracking = () => {
                   <span className="text-sm lg:text-base">Contact Support</span>
                 </Button>
                                   <Button
-                    onClick={() => navigate('/menu')}
-                    className="w-full py-3 font-semibold text-sm lg:text-base bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
+                    onClick={() => navigate('/products')}
+                    className="w-full py-3 font-semibold text-sm lg:text-base bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg"
                   >
                     Order Again
                   </Button>
@@ -1711,7 +1711,8 @@ const OrderTracking = () => {
 
           <div className="space-y-3 mb-6 max-h-64 overflow-y-auto">
             {order?.orderItems?.map((orderItem) => {
-              const foodItem = orderItem.foodItem;
+              const product = orderItem.product || orderItem.foodItem || {};
+              const imagePath = product.imagePaths?.[0] || product.imagePath || '';
               const isSelected = selectedItems.includes(orderItem.id);
               
               return (
@@ -1735,21 +1736,21 @@ const OrderTracking = () => {
                   </div>
                   
                   <img
-                    src={imagePathService.getImageUrl(foodItem.imagePath)}
-                    alt={foodItem.name}
+                    src={imagePath ? imagePathService.getImageUrl(imagePath) : 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'}
+                    alt={product.name || 'Product'}
                     className="w-12 h-12 rounded-lg object-cover"
-                    onError={(e) => { e.target.src = '/placeholder-image.jpg'; }}
+                    onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'; }}
                   />
                   
                   <div className="flex-1">
-                    <h4 className="font-medium text-gray-900">{foodItem.name}</h4>
-                    <p className="text-sm text-gray-600">Qty: {orderItem.quantity}</p>
+                    <h4 className="font-medium text-gray-900">{product.name || 'Product'}</h4>
+                    <p className="text-sm text-gray-600">Qty: {orderItem.quantity || 1}</p>
                   </div>
                   
                   <div className="text-right">
-                    <p className="font-semibold text-gray-900">NRs.{foodItem.price?.toFixed(2)}</p>
+                    <p className="font-semibold text-gray-900">NRs.{(product.price || 0).toFixed(2)}</p>
                     <p className="text-sm text-primary-600">
-                      NRs.{(foodItem.price * orderItem.quantity)?.toFixed(2)}
+                      NRs.{((product.price || 0) * (orderItem.quantity || 1)).toFixed(2)}
                     </p>
                   </div>
                 </div>

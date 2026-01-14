@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './index.css';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import './utils/clearUserData.js'; // Utility for clearing corrupted user data
 
 const root = createRoot(document.getElementById('root'));
 

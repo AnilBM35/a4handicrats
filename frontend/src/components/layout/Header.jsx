@@ -1,18 +1,23 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronDown, Bell, User, Menu, X } from 'lucide-react';
+import { ChevronDown, Heart, User, Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { useFavorites } from '../../context/FavoritesContext';
 import Logo from '../ui/Logo';
 import CartIcon from '../cart/CartIcon';
 import CartSidebar from '../cart/CartSidebar';
+import FavoritesSidebar from '../favorites/FavoritesSidebar';
+import imagePathService from '../../services/imageLocation/imagePath';
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMenuDropdownOpen, setIsMenuDropdownOpen] = useState(false);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
+  const [isFavoritesOpen, setIsFavoritesOpen] = useState(false);
   const { user, isAuthenticated, logout } = useAuth();
   const { setIsCartOpen } = useCart(); // Use setIsCartOpen from CartContext
+  const { favoritesCount } = useFavorites();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -49,33 +54,46 @@ const Header = () => {
                   onClick={() => setIsMenuDropdownOpen(!isMenuDropdownOpen)}
                   className="flex items-center space-x-1 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
                 >
-                  <span>Menu</span>
+                  <span>Shop</span>
                   <ChevronDown className="w-4 h-4" />
                 </button>
                 {isMenuDropdownOpen && (
                   <div className="absolute top-full left-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-100 py-2">
                     <Link
-                      to="/menu"
+                      to="/products"
                       className="block px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-primary-600"
                       onClick={() => setIsMenuDropdownOpen(false)}
                     >
-                      Browse Menu
+                      All Products
+                    </Link>
+                    <Link
+                      to="/categories"
+                      className="block px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-primary-600"
+                      onClick={() => setIsMenuDropdownOpen(false)}
+                    >
+                      Categories
                     </Link>
                     <Link
                       to="/stores"
                       className="block px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-primary-600"
                       onClick={() => setIsMenuDropdownOpen(false)}
                     >
-                      Home Chefs
+                      Stores
                     </Link>
                   </div>
                 )}
               </div>
               <Link
-                to="/feed"
+                to="/about"
                 className="text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
               >
-                Feed
+                About Us
+              </Link>
+              <Link
+                to="/contact"
+                className="text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
+              >
+                Contact
               </Link>
               <Link
                 to="/offers"
@@ -89,8 +107,17 @@ const Header = () => {
             <div className="flex items-center space-x-4">
               {isAuthenticated ? (
                 <>
-                  <button className="p-2 text-gray-600 hover:text-primary-600 transition-colors duration-200">
-                    <Bell className="w-5 h-5" />
+                  <button 
+                    onClick={() => setIsFavoritesOpen(true)}
+                    className="p-2 text-gray-600 hover:text-red-500 transition-colors duration-200 relative"
+                    title="Favorites"
+                  >
+                    <Heart className="w-5 h-5" />
+                    {favoritesCount > 0 && (
+                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                        {favoritesCount}
+                      </span>
+                    )}
                   </button>
                   <CartIcon onClick={handleCartClick} className="relative" />
                   <div className="relative">
@@ -98,9 +125,20 @@ const Header = () => {
                       onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}
                       className="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-50 transition-colors duration-200"
                     >
-                      <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                        <span className="text-green-700 font-bold text-lg">
-                          {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-4 h-4 text-green-700" />}
+                      <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center overflow-hidden">
+                        {user?.profilePicture ? (
+                          <img 
+                            src={imagePathService.getImageUrl(user.profilePicture)} 
+                            alt={user.username} 
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.target.style.display = 'none';
+                              e.target.nextSibling.style.display = 'flex';
+                            }}
+                          />
+                        ) : null}
+                        <span className={`text-blue-700 font-bold text-lg ${user?.profilePicture ? 'hidden' : ''}`}>
+                          {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-4 h-4 text-blue-700" />}
                         </span>
                       </div>
                       <span className="text-sm font-medium text-gray-700 hidden lg:block">
@@ -111,14 +149,14 @@ const Header = () => {
                       <div className="absolute top-full right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-100 py-4 px-5 z-50">
                         {/* User Profile Info */}
                         <div className="flex items-center mb-4">
-                          <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center mr-3">
-                            <span className="text-green-700 font-bold text-lg">
-                              {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-6 h-6 text-green-700" />}
+                          <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-3">
+                            <span className="text-blue-700 font-bold text-lg">
+                              {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-6 h-6 text-blue-700" />}
                             </span>
                           </div>
                           <div>
                             <div className="text-gray-900 font-semibold text-base">{user?.username}</div>
-                            <div className="text-green-700 text-xs font-bold uppercase">{user?.role}</div>
+                            <div className="text-blue-700 text-xs font-bold uppercase">{user?.role}</div>
                           </div>
                         </div>
                         <div className="mb-2">
@@ -133,11 +171,11 @@ const Header = () => {
                           My Orders
                         </Link>
                         <Link
-                          to="/dashboard"
+                          to={user?.role === 'CHEF' ? '/admin-dashboard' : user?.role === 'DELIVERY' ? '/delivery-dashboard' : '/dashboard'}
                           className="block px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-primary-600 rounded-lg"
                           onClick={() => setIsUserDropdownOpen(false)}
                         >
-                          Dashboard
+                          {user?.role === 'CHEF' ? 'Admin Dashboard' : 'Dashboard'}
                         </Link>
                       </div>
                     )}
@@ -189,25 +227,39 @@ const Header = () => {
                   Home
                 </Link>
                 <Link
-                  to="/menu"
+                  to="/products"
                   className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  Menu
+                  Products
+                </Link>
+                <Link
+                  to="/categories"
+                  className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  Categories
                 </Link>
                 <Link
                   to="/stores"
                   className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  Home Chefs
+                  Stores
                 </Link>
                 <Link
-                  to="/feed"
+                  to="/about"
                   className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  Feed
+                  About Us
+                </Link>
+                <Link
+                  to="/contact"
+                  className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  Contact
                 </Link>
                 <Link
                   to="/offers"
@@ -226,11 +278,11 @@ const Header = () => {
                       My Orders
                     </Link>
                     <Link
-                      to="/dashboard"
+                      to={user?.role === 'CHEF' ? '/admin-dashboard' : user?.role === 'DELIVERY' ? '/delivery-dashboard' : '/dashboard'}
                       className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
                       onClick={() => setIsMenuOpen(false)}
                     >
-                      Dashboard
+                      {user?.role === 'CHEF' ? 'Admin Dashboard' : 'Dashboard'}
                     </Link>
                   </>
                 )}
@@ -251,6 +303,10 @@ const Header = () => {
         </div>
       </header>
       <CartSidebar /> {/* Render CartSidebar here */}
+      <FavoritesSidebar 
+        isOpen={isFavoritesOpen} 
+        onClose={() => setIsFavoritesOpen(false)} 
+      />
     </>
   );
 };

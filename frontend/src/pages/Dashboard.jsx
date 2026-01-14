@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { ShoppingBag, Clock, Heart, User, Bell, MapPin, Star, TrendingUp, Calendar, CreditCard, Upload, X, ChefHat } from 'lucide-react';
+import { ShoppingBag, Clock, Heart, User, Bell, MapPin, Star, TrendingUp, Calendar, CreditCard, Upload, X, ChefHat, RefreshCw } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -9,6 +9,7 @@ import Modal from '../components/ui/Modal';
 import Input from '../components/ui/Input';
 import { apiService } from '../api/apiService';
 import imagePathService from '../services/imageLocation/imagePath';
+import { toast } from 'react-toastify';
 
 const Dashboard = () => {
   const { user, setUser } = useAuth();
@@ -27,6 +28,8 @@ const Dashboard = () => {
     totalSpent: 0
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
   
   const [formData, setFormData] = useState({
     username: user?.username || '',
@@ -39,47 +42,123 @@ const Dashboard = () => {
   });
   const [previewImage, setPreviewImage] = useState(null);
 
-  // Fetch dynamic data
+  // Close notifications dropdown when clicking outside
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      if (!user?.id) return;
-      
-      try {
-        setLoading(true);
-        
-        // Fetch user's orders
-        const ordersResponse = await apiService.getOrdersByUserId(user.id);
-        const userOrders = ordersResponse?.data || [];
-        setOrders(userOrders);
-        
-        // Fetch home chefs
-        const chefsData = await apiService.getAllChefs();
-        setHomeChefs(chefsData?.slice(0, 3) || []); // Show top 3 chefs
-        
-        // Calculate stats from orders
-        const totalOrders = userOrders.length;
-        const activeOrders = userOrders.filter(order => 
-          ['PLACED', 'CONFIRMED', 'PREPARING', 'READY', 'PICKED_UP'].includes(order.status)
-        ).length;
-        const totalSpent = userOrders
-          .filter(order => order.status !== 'CANCELLED') // Exclude cancelled orders from total spent
-          .reduce((sum, order) => sum + (order.amount || 0), 0);
-        
-        setDashboardStats({
-          totalOrders,
-          activeOrders,
-          favorites: homeChefs.length, // You can adjust this based on your favorites logic
-          totalSpent
-        });
-        
-      } catch (error) {
-        console.error('Error fetching dashboard data:', error);
-      } finally {
-        setLoading(false);
+    const handleClickOutside = (event) => {
+      if (showNotifications && !event.target.closest('.notification-dropdown') && !event.target.closest('button[title="Notifications"]')) {
+        setShowNotifications(false);
       }
     };
+    
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showNotifications]);
 
-    fetchDashboardData();
+  // Manual refresh function
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    console.log('🔄 Manual refresh triggered');
+    await fetchDashboardData();
+    setRefreshing(false);
+  };
+
+  // Fetch dynamic data function
+  const fetchDashboardData = async () => {
+    if (!user?.id) return;
+    
+    try {
+      console.log('🔄 Fetching dashboard data for user:', user.id);
+      
+      // Fetch latest user profile to ensure we have updated profile picture
+      try {
+        const latestProfile = await apiService.getUserProfile(user.id);
+        if (latestProfile && latestProfile.profilePicture) {
+          console.log('🖼️ Updated profile picture from server:', latestProfile.profilePicture);
+          const updatedUser = {
+            ...user,
+            profilePicture: latestProfile.profilePicture,
+            username: latestProfile.username || user.username,
+            email: latestProfile.email || user.email,
+            phone: latestProfile.phoneNumber || user.phone,
+            phoneNumber: latestProfile.phoneNumber || user.phoneNumber,
+            address: latestProfile.location || user.address,
+            location: latestProfile.location || user.location,
+            coordinate: latestProfile.coordinate || user.coordinate,
+            description: latestProfile.description || user.description,
+          };
+          setUser(updatedUser);
+          localStorage.setItem('user', JSON.stringify(updatedUser));
+        }
+      } catch (profileError) {
+        console.warn('⚠️ Could not fetch latest profile:', profileError);
+      }
+      
+      // Fetch user's orders
+      const ordersResponse = await apiService.getOrdersByUserId(user.id);
+      const userOrders = ordersResponse?.data || [];
+      console.log('📦 Fetched orders:', userOrders.length, userOrders);
+      setOrders(userOrders);
+      
+      // Fetch home chefs
+      const chefsData = await apiService.getAllChefs();
+      setHomeChefs(chefsData?.slice(0, 3) || []); // Show top 3 chefs
+      
+      // Calculate stats from orders
+      const totalOrders = userOrders.length;
+      const activeOrders = userOrders.filter(order => 
+        ['PLACED', 'CONFIRMED', 'PREPARING', 'READY', 'PICKED_UP'].includes(order.status)
+      ).length;
+      const totalSpent = userOrders
+        .filter(order => order.status !== 'CANCELLED') // Exclude cancelled orders from total spent
+        .reduce((sum, order) => sum + (order.amount || 0), 0);
+      
+      setDashboardStats({
+        totalOrders,
+        activeOrders,
+        favorites: homeChefs.length, // You can adjust this based on your favorites logic
+        totalSpent
+      });
+      
+      console.log('📊 Dashboard stats:', { totalOrders, activeOrders, totalSpent });
+      
+    } catch (error) {
+      console.error('❌ Error fetching dashboard data:', error);
+    }
+  };
+
+  // Fetch dynamic data on mount
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true);
+      await fetchDashboardData();
+      setLoading(false);
+    };
+    
+    loadData();
+    
+    // Also refresh when window gains focus (e.g., coming back from another tab)
+    const handleFocus = () => {
+      console.log('🔄 Window focused, refreshing dashboard...');
+      fetchDashboardData();
+    };
+    
+    window.addEventListener('focus', handleFocus);
+    
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [user?.id]);
+
+  // Auto-refresh orders and notifications every 30 seconds for real-time updates
+  useEffect(() => {
+    if (!user?.id) return;
+    
+    const refreshInterval = setInterval(() => {
+      console.log('🔄 Auto-refreshing orders and notifications...');
+      fetchDashboardData();
+    }, 30000); // Refresh every 30 seconds
+    
+    return () => clearInterval(refreshInterval);
   }, [user?.id]);
 
   // Reset form when modal opens
@@ -93,7 +172,12 @@ const Dashboard = () => {
       description: user?.description || '',
       profilePicture: null
     });
-    setPreviewImage(null);
+    // Show current profile picture as preview if it exists
+    if (user?.profilePicture) {
+      setPreviewImage(imagePathService.getImageUrl(user.profilePicture));
+    } else {
+      setPreviewImage(null);
+    }
     setUpdateMessage('');
     setIsEditModalOpen(true);
   };
@@ -134,37 +218,70 @@ const Dashboard = () => {
       formDataToSend.append('email', formData.email);
       formDataToSend.append('phone', formData.phone);
       formDataToSend.append('address', formData.address);
-      formDataToSend.append('coordinate', formData.coordinate);
-      formDataToSend.append('description', formData.description);
+      
+      // Only send coordinate if it's not empty
+      if (formData.coordinate && formData.coordinate.trim() !== '') {
+        formDataToSend.append('coordinate', formData.coordinate);
+      }
+      // If empty, just don't send it (optional field)
+      
+      formDataToSend.append('description', formData.description || '');
       
       if (formData.profilePicture) {
         formDataToSend.append('profilePicture', formData.profilePicture);
       }
 
+      console.log('📤 Sending profile update request for user:', user.id);
+      console.log('📦 FormData contents:');
+      for (let pair of formDataToSend.entries()) {
+        if (pair[1] instanceof File) {
+          console.log(`  ${pair[0]}: [File] ${pair[1].name} (${pair[1].size} bytes)`);
+        } else {
+          console.log(`  ${pair[0]}: ${pair[1]}`);
+        }
+      }
+      
       const response = await apiService.updateUserProfile(user.id, formDataToSend);
       
+      console.log('✅ Profile update response:', response);
+      
       if (response.status === 'success') {
-        // Update user in context with new data
+        // Force fetch the latest profile data to ensure we have the updated image
+        console.log('🔄 Fetching latest profile data...');
+        const latestProfile = await apiService.getUserProfile(user.id);
+        console.log('📥 Latest profile data:', latestProfile);
+        
+        // Update user in context with latest data
         const updatedUser = {
           ...user,
-          username: formData.username,
-          email: formData.email,
-          phone: formData.phone,
-          phoneNumber: formData.phone,
-          address: formData.address,
-          location: formData.address,
-          coordinate: formData.coordinate,
-          description: formData.description,
-          ...(response.data?.profilePicture && { profilePicture: response.data.profilePicture })
+          username: latestProfile.username || formData.username,
+          email: latestProfile.email || formData.email,
+          phone: latestProfile.phoneNumber || formData.phone,
+          phoneNumber: latestProfile.phoneNumber || formData.phone,
+          address: latestProfile.location || formData.address,
+          location: latestProfile.location || formData.address,
+          coordinate: latestProfile.coordinate || formData.coordinate,
+          description: latestProfile.description || formData.description,
+          profilePicture: latestProfile.profilePicture || response.data?.profilePicture
         };
+        
+        console.log('💾 Updating user in context and localStorage:', updatedUser);
         setUser(updatedUser);
         
         // Also update localStorage
         localStorage.setItem('user', JSON.stringify(updatedUser));
         
+        toast.success('Profile updated successfully!', {
+          position: 'top-right',
+          autoClose: 2000,
+        });
+        
         setUpdateMessage('Profile updated successfully!');
+        
+        // Reload the page to ensure images are refreshed
         setTimeout(() => {
           setIsEditModalOpen(false);
+          window.location.reload();
         }, 1500);
       }
     } catch (error) {
@@ -175,39 +292,7 @@ const Dashboard = () => {
     }
   };
 
-  // Dynamic stats
-  const statsData = [
-    {
-      icon: ShoppingBag,
-      label: 'Total Orders',
-      value: loading ? '-' : dashboardStats.totalOrders.toString(),
-      change: '+12%', // You can calculate this based on historical data
-      color: 'bg-gradient-to-r from-green-500 to-emerald-600'
-    },
-    {
-      icon: Clock,
-      label: 'Active Orders',
-      value: loading ? '-' : dashboardStats.activeOrders.toString(),
-      change: `+${dashboardStats.activeOrders}`,
-      color: 'bg-orange-500'
-    },
-    {
-      icon: ChefHat,
-      label: 'Home Chefs',
-      value: loading ? '-' : homeChefs.length.toString(),
-      change: '+3',
-      color: 'bg-green-500'
-    },
-    {
-      icon: CreditCard,
-      label: 'Total Spent',
-      value: loading ? '-' : `NRs.${dashboardStats.totalSpent.toFixed(0)}`,
-      change: '+18%',
-      color: 'bg-blue-500'
-    }
-  ];
-
-  // Format orders for display
+  // Helper functions (moved before usage to avoid temporal dead zone)
   const formatDate = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
@@ -241,6 +326,79 @@ const Dashboard = () => {
     return ['PLACED', 'CONFIRMED', 'PREPARING', 'READY', 'PICKED_UP'].includes(status);
   };
 
+  // Dynamic stats
+  // Calculate total items ordered
+  const totalItemsOrdered = orders.reduce((total, order) => {
+    return total + (order.orderItems?.length || 0);
+  }, 0);
+
+  // Prepare notifications from recent active order updates
+  const activeOrderStatuses = ['CONFIRMED', 'PREPARING', 'READY', 'PICKED_UP'];
+  const notifications = orders
+    .filter(order => activeOrderStatuses.includes(order.status))
+    .slice(0, 5)
+    .map(order => {
+      let statusMessage = '';
+      switch (order.status) {
+        case 'CONFIRMED':
+          statusMessage = 'Your order has been confirmed!';
+          break;
+        case 'PREPARING':
+          statusMessage = 'Your order is being prepared';
+          break;
+        case 'READY':
+          statusMessage = 'Your order is ready for pickup!';
+          break;
+        case 'PICKED_UP':
+          statusMessage = 'Your order is on the way!';
+          break;
+        default:
+          statusMessage = `Your order status: ${order.status}`;
+      }
+      return {
+        id: order.id,
+        title: `Order #${order.id}`,
+        message: statusMessage,
+        time: formatTime(order.createdAt || order.orderDate),
+        status: order.status,
+        read: false
+      };
+    });
+
+  const unreadCount = notifications.length; // All active orders are unread
+
+  const statsData = [
+    {
+      icon: ShoppingBag,
+      label: 'Total Orders',
+      value: loading ? '-' : dashboardStats.totalOrders.toString(),
+      change: '+12%',
+      color: 'bg-gradient-to-r from-blue-500 to-indigo-600'
+    },
+    {
+      icon: Clock,
+      label: 'Active Orders',
+      value: loading ? '-' : dashboardStats.activeOrders.toString(),
+      change: `+${dashboardStats.activeOrders}`,
+      color: 'bg-orange-500'
+    },
+    {
+      icon: ShoppingBag,
+      label: 'Products Ordered',
+      value: loading ? '-' : totalItemsOrdered.toString(),
+      change: '+3',
+      color: 'bg-blue-500'
+    },
+    {
+      icon: CreditCard,
+      label: 'Total Spent',
+      value: loading ? '-' : `NRs.${dashboardStats.totalSpent.toFixed(0)}`,
+      change: '+18%',
+      color: 'bg-blue-500'
+    }
+  ];
+
+  // Format orders for display
   // Navigation functions
   const handleTrackOrder = (orderId) => {
     console.log('Tracking order with ID:', orderId);
@@ -264,18 +422,22 @@ const Dashboard = () => {
 
   // Recent orders (last 3 orders)
   const recentOrders = orders.slice(0, 3).map(order => ({
-    id: order.orderId,
-    restaurant: `Home Chef Order #${order.orderId}`,
-    items: order.orderItems?.map(item => item.foodItem?.name || 'Food Item') || ['Order Items'],
+    id: order.id || order.orderId,
+    orderNumber: order.id || order.orderId,
+    items: order.orderItems?.map(item => item.product?.name || item.foodItem?.name || 'Product') || ['Order Items'],
+    itemsDetailed: order.orderItems || [],
     total: order.amount || 0,
     status: order.status || 'Unknown',
     statusColor: getStatusColor(order.status),
-    date: formatDate(order.orderDate),
-    time: formatTime(order.orderDate),
-    rating: 4.8, // You can add rating to your order model later
-    image: order.orderItems?.[0]?.foodItem?.imagePath 
+    date: formatDate(order.createdAt || order.orderDate),
+    time: formatTime(order.createdAt || order.orderDate),
+    image: order.orderItems?.[0]?.product?.imagePaths?.[0] 
+      ? imagePathService.getImageUrl(order.orderItems[0].product.imagePaths[0])
+      : order.orderItems?.[0]?.product?.imagePath 
+      ? imagePathService.getImageUrl(order.orderItems[0].product.imagePath)
+      : order.orderItems?.[0]?.foodItem?.imagePath
       ? imagePathService.getImageUrl(order.orderItems[0].foodItem.imagePath)
-      : 'https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg?auto=compress&cs=tinysrgb&w=150'
+      : 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'
   }));
 
   // Format home chefs for favorite restaurants section
@@ -300,16 +462,89 @@ const Dashboard = () => {
               <h1 className="text-3xl font-bold text-gray-900">
                 Welcome back, {user?.name}! 👋
               </h1>
-              <p className="text-gray-600 mt-1">Ready to order some delicious food?</p>
+              <p className="text-gray-600 mt-1">Ready to explore our handcrafted products?</p>
             </div>
             <div className="flex items-center space-x-4">
-                              <button className="relative p-3 text-gray-600 hover:text-green-600 hover:bg-green-50 rounded-full transition-colors duration-200">
-                <Bell className="w-6 h-6" />
-                <span className="absolute top-2 right-2 w-3 h-3 bg-red-500 rounded-full"></span>
-              </button>
-              <div className="flex items-center space-x-2 px-4 py-2 bg-gray-50 rounded-full">
-                <MapPin className="w-5 h-5 text-gray-400" />
-                <span className="text-gray-700 font-medium">Kathmandu</span>
+              <div className="relative">
+                <button 
+                  onClick={() => setShowNotifications(!showNotifications)}
+                  className="relative p-3 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors duration-200"
+                  title="Notifications"
+                >
+                  <Bell className="w-6 h-6" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-2 right-2 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+                
+                {/* Notifications Dropdown */}
+                {showNotifications && (
+                  <div className="notification-dropdown absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 max-h-96 overflow-y-auto">
+                    <div className="p-4 border-b border-gray-200 flex items-center justify-between">
+                      <h3 className="font-bold text-gray-900">Notifications</h3>
+                      <button 
+                        onClick={() => setShowNotifications(false)}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                    
+                    {notifications.length === 0 ? (
+                      <div className="p-6 text-center text-gray-500">
+                        <Bell className="w-12 h-12 mx-auto mb-2 text-gray-300" />
+                        <p>No notifications yet</p>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-gray-100">
+                        {notifications.map((notification) => (
+                          <div 
+                            key={notification.id}
+                            className="p-4 hover:bg-gray-50 cursor-pointer transition-colors"
+                            onClick={() => {
+                              setShowNotifications(false);
+                              navigate('/my-orders');
+                            }}
+                          >
+                            <div className="flex items-start space-x-3">
+                              <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${
+                                notification.status === 'DELIVERED' ? 'bg-green-500' :
+                                notification.status === 'CANCELLED' ? 'bg-red-500' :
+                                notification.status === 'CONFIRMED' ? 'bg-blue-500' :
+                                'bg-orange-500'
+                              }`}></div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-semibold text-gray-900 text-sm truncate">
+                                  {notification.title}
+                                </p>
+                                <p className="text-gray-600 text-sm mt-1">
+                                  {notification.message}
+                                </p>
+                                <p className="text-gray-400 text-xs mt-1">
+                                  {notification.time}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    
+                    <div className="p-3 border-t border-gray-200 text-center">
+                      <button 
+                        onClick={() => {
+                          setShowNotifications(false);
+                          navigate('/my-orders');
+                        }}
+                        className="text-blue-600 hover:text-blue-700 font-medium text-sm"
+                      >
+                        View All Orders →
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -329,7 +564,7 @@ const Dashboard = () => {
                     <div className={`w-12 h-12 ${stat.color} rounded-2xl flex items-center justify-center`}>
                       <stat.icon className="w-6 h-6 text-white" />
                     </div>
-                    <div className="flex items-center space-x-1 text-green-600">
+                    <div className="flex items-center space-x-1 text-blue-600">
                       <TrendingUp className="w-4 h-4" />
                       <span className="text-sm font-medium">{stat.change}</span>
                     </div>
@@ -346,7 +581,7 @@ const Dashboard = () => {
             <Card className="p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-2xl font-bold text-gray-900">Recent Orders</h2>
-                <Button variant="outline">View All</Button>
+                <Button variant="outline" onClick={() => navigate('/my-orders')}>View All</Button>
               </div>
               <div className="space-y-4">
                 {loading ? (
@@ -372,10 +607,10 @@ const Dashboard = () => {
                   <div className="text-center py-12">
                     <ShoppingBag className="w-16 h-16 text-gray-300 mx-auto mb-4" />
                     <h3 className="text-lg font-semibold text-gray-600 mb-2">No orders yet</h3>
-                    <p className="text-gray-500 mb-6">Start exploring our amazing home chefs!</p>
+                    <p className="text-gray-500 mb-6">Start exploring our amazing handicraft products!</p>
                     <div className="flex space-x-3 justify-center">
-                      <Button onClick={() => navigate('/stores')}>
-                        Browse Home Chefs
+                      <Button onClick={() => navigate('/products')}>
+                        Browse Products
                       </Button>
                       <Button variant="outline" onClick={() => navigate('/my-orders')}>
                         View Order History
@@ -388,14 +623,14 @@ const Dashboard = () => {
                     <div className="flex items-center space-x-4">
                       <img
                         src={order.image}
-                        alt={order.restaurant}
+                        alt="Product"
                         className="w-20 h-20 rounded-2xl object-cover"
                       />
                       <div className="flex-1">
                         <div className="flex items-start justify-between">
                           <div>
-                            <h3 className="text-lg font-bold text-gray-900">{order.restaurant}</h3>
-                            <p className="text-gray-600 mb-2">{order.items.join(', ')}</p>
+                            <h3 className="text-lg font-bold text-gray-900">Order #{order.orderNumber}</h3>
+                            <p className="text-gray-600 mb-2 font-medium">{order.items.join(', ')}</p>
                             <div className="flex items-center space-x-4 text-sm text-gray-500">
                               <div className="flex items-center space-x-1">
                                 <Calendar className="w-4 h-4" />
@@ -408,11 +643,8 @@ const Dashboard = () => {
                             </div>
                           </div>
                           <div className="text-right">
-                            <p className="text-xl font-bold text-gray-900">NRs.{order.total}</p>
-                            <div className="flex items-center space-x-1 mt-1">
-                              <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                              <span className="text-sm text-gray-600">{order.rating}</span>
-                            </div>
+                            <p className="text-xl font-bold text-gray-900">NRs.{order.total.toFixed(2)}</p>
+                            <p className="text-xs text-gray-500 mt-1">{order.itemsDetailed.length} item(s)</p>
                           </div>
                         </div>
                         <div className="flex items-center justify-between mt-4">
@@ -431,7 +663,7 @@ const Dashboard = () => {
                               <Button 
                                 size="sm"
                                 onClick={() => handleTrackOrder(order.id)}
-                                className="bg-green-600 hover:bg-green-700"
+                                className="bg-blue-600 hover:bg-blue-700"
                               >
                                 <Clock className="w-3 h-3 mr-1" />
                                 Track Order
@@ -453,10 +685,22 @@ const Dashboard = () => {
             {/* Profile Card */}
             <Card className="p-6">
               <div className="text-center">
-                <div className="w-24 h-24 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <User className="w-12 h-12 text-white" />
+                <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 overflow-hidden">
+                  {user?.profilePicture ? (
+                    <img 
+                      src={imagePathService.getImageUrl(user.profilePicture)} 
+                      alt={user?.username || 'Profile'}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        console.error('Failed to load profile picture:', user.profilePicture);
+                        e.target.style.display = 'none';
+                        e.target.nextSibling.style.display = 'flex';
+                      }}
+                    />
+                  ) : null}
+                  <User className={`w-12 h-12 text-white ${user?.profilePicture ? 'hidden' : ''}`} />
                 </div>
-                <h3 className="text-xl font-bold text-gray-900">{user?.name}</h3>
+                <h3 className="text-xl font-bold text-gray-900">{user?.username || user?.name}</h3>
                 <p className="text-gray-600 mb-2">{user?.email}</p>
                 <Badge variant="success" className="mb-4">Premium Member</Badge>
                 <Button className="w-full" onClick={handleEditProfile}>
@@ -465,111 +709,6 @@ const Dashboard = () => {
               </div>
             </Card>
 
-            {/* Home Chefs */}
-            <Card className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-gray-900">Top Home Chefs</h3>
-                <ChefHat className="w-5 h-5 text-green-600" />
-              </div>
-              <div className="space-y-4">
-                {loading ? (
-                  // Loading skeleton
-                  Array.from({ length: 3 }).map((_, index) => (
-                    <div key={index} className="flex items-center space-x-3 p-3 rounded-lg">
-                      <div className="w-12 h-12 rounded-lg bg-gray-200 animate-pulse"></div>
-                      <div className="flex-1 space-y-2">
-                        <div className="h-4 bg-gray-200 rounded animate-pulse w-3/4"></div>
-                        <div className="h-3 bg-gray-200 rounded animate-pulse w-1/2"></div>
-                        <div className="h-3 bg-gray-200 rounded animate-pulse w-1/4"></div>
-                      </div>
-                    </div>
-                  ))
-                ) : favoriteRestaurants.length === 0 ? (
-                  // Empty state
-                  <div className="text-center py-8">
-                    <ChefHat className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                    <h4 className="text-sm font-semibold text-gray-600 mb-1">No chefs available</h4>
-                    <p className="text-xs text-gray-500">Check back later for amazing home chefs!</p>
-                  </div>
-                ) : (
-                  favoriteRestaurants.map((restaurant) => (
-                  <div key={restaurant.id} className="flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer">
-                    <img
-                      src={restaurant.image}
-                      alt={restaurant.name}
-                      className="w-12 h-12 rounded-lg object-cover"
-                    />
-                    <div className="flex-1">
-                      <h4 className="font-semibold text-gray-900 text-sm">{restaurant.name}</h4>
-                      <p className="text-gray-600 text-xs">{restaurant.cuisine}</p>
-                      <div className="flex items-center justify-between mt-1">
-                        <div className="flex items-center space-x-1">
-                          <Star className="w-3 h-3 text-yellow-400 fill-current" />
-                          <span className="text-xs text-gray-600">{restaurant.rating}</span>
-                        </div>
-                        <span className="text-xs text-gray-500">{restaurant.deliveryTime}</span>
-                      </div>
-                    </div>
-                  </div>
-                  ))
-                )}
-              </div>
-            </Card>
-
-            {/* Quick Actions */}
-            <Card className="p-6">
-              <h3 className="text-lg font-bold text-gray-900 mb-4">Quick Actions</h3>
-              <div className="space-y-2">
-                {[
-                  { 
-                    label: 'Browse Home Chefs', 
-                    icon: ChefHat, 
-                    onClick: () => navigate('/stores')
-                  },
-                  { 
-                    label: `Track Orders (${dashboardStats.activeOrders})`, 
-                    icon: Clock, 
-                    onClick: handleTrackActiveOrders,
-                    disabled: dashboardStats.activeOrders === 0
-                  },
-                  { 
-                    label: 'Reorder Favorite', 
-                    icon: ShoppingBag,
-                    onClick: () => {
-                      if (orders.length > 0) {
-                        handleReorder(orders[0]);
-                      } else {
-                        navigate('/stores');
-                      }
-                    }
-                  },
-                  { 
-                    label: 'Order History', 
-                    icon: Calendar, 
-                    onClick: () => navigate('/my-orders')
-                  }
-                ].map((action, index) => (
-                  <button
-                    key={index}
-                    onClick={action.onClick}
-                    disabled={action.disabled}
-                    className={`w-full flex items-center justify-between px-4 py-3 text-gray-700 hover:bg-green-50 rounded-lg transition-colors duration-200 ${
-                      action.disabled ? 'opacity-50 cursor-not-allowed' : 'hover:text-green-700'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-3">
-                      <action.icon className={`w-5 h-5 ${action.disabled ? 'text-gray-300' : 'text-gray-400'}`} />
-                      <span>{action.label}</span>
-                    </div>
-                    {action.label.includes('Track Orders') && dashboardStats.activeOrders > 0 && (
-                      <Badge variant="primary" className="text-xs px-2 py-1">
-                        {dashboardStats.activeOrders}
-                      </Badge>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </Card>
           </div>
         </div>
       </div>
@@ -646,7 +785,7 @@ const Dashboard = () => {
               onChange={handleInputChange}
               rows={3}
               placeholder="Tell us about yourself..."
-                                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500"
+                                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
            <div>
@@ -669,7 +808,7 @@ const Dashboard = () => {
             </Button>
           </div>
           {updateMessage && (
-            <p className={`text-center ${updateMessage.includes('successfully') ? 'text-green-600' : 'text-red-600'}`}>
+            <p className={`text-center ${updateMessage.includes('successfully') ? 'text-blue-600' : 'text-red-600'}`}>
               {updateMessage}
             </p>
           )}

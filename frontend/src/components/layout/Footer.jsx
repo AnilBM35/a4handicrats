@@ -12,7 +12,7 @@ const Footer = () => {
           <div className="space-y-4">
             <Logo />
             <p className="text-gray-600 text-sm leading-relaxed">
-              Delivering happiness with every dish. A culinary masterpiece at your doorstep.
+              Premium quality handicraft products. Your trusted source for authentic handmade items.
             </p>
             <div className="flex space-x-3">
               <a
@@ -71,7 +71,7 @@ const Footer = () => {
 
           {/* Main Menu */}
           <div>
-            <h3 className="text-gray-900 font-semibold mb-4">Main Menu</h3>
+            <h3 className="text-gray-900 font-semibold mb-4">Shop</h3>
             <ul className="space-y-2">
               <li>
                 <Link to="/" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
@@ -79,18 +79,18 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
+                <Link to="/offers" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
                   Offers
                 </Link>
               </li>
               <li>
-                <Link to="/menu" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
-                  Menus
+                <Link to="/products" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
+                  All Products
                 </Link>
               </li>
               <li>
-                <Link to="/" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
-                  Reservation
+                <Link to="/stores" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
+                  Stores
                 </Link>
               </li>
             </ul>
@@ -123,7 +123,7 @@ const Footer = () => {
 
         <div className="border-t border-gray-100 mt-12 pt-8 text-center">
           <p className="text-gray-600 text-sm">
-            Copyright © 2023 Dscode | All rights reserved
+            Copyright © 2026 A4 Handicraft | All rights reserved
           </p>
         </div>
       </div>

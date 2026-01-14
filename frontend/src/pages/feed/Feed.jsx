@@ -205,6 +205,8 @@ const Feed = () => {
   const [banner, setBanner] = useState({ show: false, type: '', message: '' });
 
   const [posts, setPosts] = useState([]);
+  const [allPosts, setAllPosts] = useState([]); // Store all posts for filtering
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [playingVideos, setPlayingVideos] = useState({});
   const [mutedVideos, setMutedVideos] = useState({});
   const [loading, setLoading] = useState(true);
@@ -231,15 +233,15 @@ const Feed = () => {
           return;
         }
 
-        const data = await apiService.getFoodFeeds(token);
-        setPosts(
-          data.map((post) => ({
-            ...post,
-            isLiked: Array.isArray(post.likes) ? post.likes.includes(userId || '') : false,
-            isBookmarked: false,
-            chef: post.chef || { username: 'Unknown Chef' },
-          }))
-        );
+        const data = await apiService.getProductFeeds(token);
+        const mappedPosts = data.map((post) => ({
+          ...post,
+          isLiked: Array.isArray(post.likes) ? post.likes.includes(userId || '') : false,
+          isBookmarked: false,
+          chef: post.chef || { username: 'Unknown' },
+        }));
+        setAllPosts(mappedPosts);
+        setPosts(mappedPosts);
         // Initialize video states
         const initialPlaying = {};
         const initialMuted = {};
@@ -297,7 +299,7 @@ const Feed = () => {
       );
 
       // API call with userId
-      await apiService.likeFoodFeed(postId, userId, token);
+      await apiService.likeProductFeed(postId, userId, token);
     } catch (error) {
       // Revert optimistic update on error
       const userData = JSON.parse(localStorage.getItem('user') || '{}');
@@ -372,7 +374,7 @@ const Feed = () => {
 
       // Pass userId explicitly to the API
       await apiService.addComment(postId, userId, text, token);
-      const updatedPost = await apiService.getFoodFeedById(postId, token);
+      const updatedPost = await apiService.getProductFeedById(postId, token);
       setPosts((prev) =>
         prev.map((post) => (post.id === postId ? { ...post, comments: updatedPost.comments } : post))
       );
@@ -395,12 +397,40 @@ const Feed = () => {
 
       <div className="bg-white shadow-sm border-b border-gray-100 sticky top-16 z-30">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between mb-4">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">Chef Feed 👨‍🍳</h1>
-              <p className="text-gray-600">Discover recipes and cooking tips from home chefs</p>
+              <h1 className="text-2xl font-bold text-gray-900">Product Stories 🎨</h1>
+              <p className="text-gray-600">Discover handcrafted products and artisan stories</p>
             </div>
+          </div>
 
+          {/* Category Filter */}
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {[
+              { id: 'all', name: 'All', icon: '🎨' },
+              { id: 'silk', name: 'Silk', icon: '🧵' },
+              { id: 'hemp', name: 'Hemp', icon: '🌿' },
+              { id: 'cotton', name: 'Cotton', icon: '☁️' },
+            ].map((category) => (
+              <button
+                key={category.id}
+                onClick={() => {
+                  setSelectedCategory(category.id);
+                  if (category.id === 'all') {
+                    setPosts(allPosts);
+                  } else {
+                    setPosts(allPosts.filter(post => post.category === category.id));
+                  }
+                }}
+                className={`px-4 py-2 rounded-full font-medium whitespace-nowrap transition-all duration-200 ${
+                  selectedCategory === category.id
+                    ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {category.icon} {category.name}
+              </button>
+            ))}
           </div>
         </div>
       </div>

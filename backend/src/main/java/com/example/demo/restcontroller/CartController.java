@@ -23,10 +23,11 @@ public class CartController {
     public ResponseEntity<Map<String, Object>> addToCart(
             @RequestParam Long userId,
             @RequestParam Long foodId,
-            @RequestParam(defaultValue = "1") Integer quantity) {
+            @RequestParam(defaultValue = "1") Integer quantity,
+            @RequestParam(required = false) String size) {
         Map<String, Object> response = new HashMap<>();
         try {
-            AddToCart cartItem = cartService.addToCart(userId, foodId, quantity);
+            AddToCart cartItem = cartService.addToCart(userId, foodId, quantity, size);
             CartItemDto cartItemDto = cartService.convertToDto(cartItem);
             response.put("status", "success");
             response.put("message", "Item added to cart successfully");
@@ -61,13 +62,12 @@ public class CartController {
         }
     }
 
-    @PutMapping("/increase/{foodId}")
+    @PutMapping("/increase/{cartItemId}")
     public ResponseEntity<Map<String, Object>> increaseQuantity(
-            @RequestParam Long userId,
-            @PathVariable Long foodId) {
+            @PathVariable Long cartItemId) {
         Map<String, Object> response = new HashMap<>();
         try {
-            CartItemDto updatedItem = cartService.increaseQuantity(userId, foodId);
+            CartItemDto updatedItem = cartService.increaseQuantityById(cartItemId);
             response.put("status", "success");
             response.put("message", "Quantity increased successfully");
             response.put("data", updatedItem);
@@ -79,13 +79,12 @@ public class CartController {
         }
     }
 
-    @PutMapping("/decrease/{foodId}")
+    @PutMapping("/decrease/{cartItemId}")
     public ResponseEntity<Map<String, Object>> decreaseQuantity(
-            @RequestParam Long userId,
-            @PathVariable Long foodId) {
+            @PathVariable Long cartItemId) {
         Map<String, Object> response = new HashMap<>();
         try {
-            CartItemDto updatedItem = cartService.decreaseQuantity(userId, foodId);
+            CartItemDto updatedItem = cartService.decreaseQuantityById(cartItemId);
             response.put("status", "success");
             response.put("message", "Quantity decreased successfully");
             response.put("data", updatedItem);
@@ -97,13 +96,12 @@ public class CartController {
         }
     }
 
-    @DeleteMapping("/{foodId}")
+    @DeleteMapping("/{cartItemId}")
     public ResponseEntity<Map<String, Object>> deleteCartItem(
-            @RequestParam Long userId,
-            @PathVariable Long foodId) {
+            @PathVariable Long cartItemId) {
         Map<String, Object> response = new HashMap<>();
         try {
-            cartService.deleteCartItem(userId, foodId);
+            cartService.deleteCartItemById(cartItemId);
             response.put("status", "success");
             response.put("message", "Item deleted from cart successfully");
             response.put("data", null); // No data needed for delete

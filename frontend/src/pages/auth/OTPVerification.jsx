@@ -6,6 +6,7 @@ import Input from '../../components/ui/Input';
 import Card from '../../components/ui/Card';
 import { apiService } from '../../api/apiService';
 import { useAuth } from '../../context/AuthContext';
+import { toast } from 'react-toastify';
 
 const OTPVerification = () => {
   const [formData, setFormData] = useState({
@@ -15,7 +16,7 @@ const OTPVerification = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
-  const { setUser } = useAuth();
+  const { login } = useAuth();
 
   // Fetch only email from localStorage on component mount
   useEffect(() => {
@@ -64,44 +65,55 @@ const OTPVerification = () => {
         username: user.username,
         email: user.email,
         role: user.role,
+        phone: user.phone || user.phoneNumber,
+        address: user.location || user.address || '',
       };
 
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(userData));
+      // Remove temporary user data
       localStorage.removeItem('tempUser');
-
-      // Verify setUser is a function before calling
-      if (typeof setUser !== 'function') {
-        console.error('setUser is not a function:', setUser);
-        throw new Error('Authentication context is not properly configured.');
-      }
-
-      setUser(userData);
+      
+      // Use the login function from AuthContext which handles validation and storage
+      login(userData, token);
 
       // Redirect based on role
       if (user.role === 'CHEF') {
-        navigate('/dashboard');
+        navigate('/admin-dashboard');
       } else if (user.role === 'DELIVERY') {
         navigate('/delivery-dashboard');
       } else {
-        navigate('/menu');
+        navigate('/products');
       }
     } catch (err) {
-      setError(err.message || 'OTP verification failed. Please try again.');
+      const errorMsg = err.message || 'OTP verification failed. Please try again.';
+      setError(errorMsg);
+      toast.error(errorMsg, {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <div className="mb-8">
-            <div className="w-24 h-24 bg-gradient-to-br from-green-100 to-emerald-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-              <div className="w-16 h-16 bg-gradient-to-r from-green-500 to-emerald-600 rounded-full flex items-center justify-center">
-                <span className="text-white font-bold text-xl">O</span>
-              </div>
+            <div className="w-28 h-28 bg-gradient-to-br from-blue-100 to-indigo-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg overflow-hidden p-4">
+              <img 
+                src="/logo.png" 
+                alt="A4 Handicraft Logo" 
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  // Fallback if logo not found - show "A4" text
+                  e.target.style.display = 'none';
+                  const fallback = document.createElement('div');
+                  fallback.className = 'w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center';
+                  fallback.innerHTML = '<span class="text-white font-bold text-xl">A4</span>';
+                  e.target.parentElement.appendChild(fallback);
+                }}
+              />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-gray-900 mb-2">Verify OTP</h2>
@@ -144,7 +156,7 @@ const OTPVerification = () => {
                 Back to{' '}
                 <Link
                   to="/signup"
-                  className="text-primary-600 hover:text-primary-700 font-medium"
+                  className="text-blue-600 hover:text-blue-700 font-medium"
                 >
                   Sign up
                 </Link>

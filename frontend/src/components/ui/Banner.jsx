@@ -27,7 +27,7 @@ const Banner = ({ type = 'info', message, onClose, autoClose = true, duration = 
   const getStyles = () => {
     switch (type) {
       case 'success':
-        return 'bg-green-50 border-green-200 text-green-800';
+        return 'bg-blue-50 border-blue-200 text-blue-800';
       case 'error':
         return 'bg-red-50 border-red-200 text-red-800';
       case 'warning':
@@ -40,7 +40,7 @@ const Banner = ({ type = 'info', message, onClose, autoClose = true, duration = 
   const getIconColor = () => {
     switch (type) {
       case 'success':
-        return 'text-green-500';
+        return 'text-blue-500';
       case 'error':
         return 'text-red-500';
       case 'warning':

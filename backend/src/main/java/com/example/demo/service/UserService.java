@@ -148,23 +148,29 @@ public class UserService {
 
         // Handle profile picture update - only update if a new file is provided
         if (profilePicture != null && !profilePicture.isEmpty()) {
+            logger.info("🖼️ Processing new profile picture upload...");
+            logger.info("   File name: {}", profilePicture.getOriginalFilename());
+            logger.info("   File size: {} bytes", profilePicture.getSize());
+            logger.info("   Content type: {}", profilePicture.getContentType());
+            
             // Delete old image if it exists
             if (profile.getProfilePicture() != null && !profile.getProfilePicture().isEmpty()) {
                 try {
                     java.nio.file.Path oldImagePath = Paths.get("uploads/images/" + profile.getProfilePicture().replace("/images/", ""));
                     Files.deleteIfExists(oldImagePath);
-                    logger.info("Old image deleted: {}", profile.getProfilePicture());
+                    logger.info("🗑️ Old image deleted: {}", profile.getProfilePicture());
                 } catch (IOException e) {
-                    logger.warn("Failed to delete old image: {}", e.getMessage());
+                    logger.warn("⚠️ Failed to delete old image: {}", e.getMessage());
                 }
             }
             
             // Store new image
             String newImagePath = fileStorageService.storeFile(profilePicture);
             profile.setProfilePicture(newImagePath);
-            logger.info("New image saved with path: {}", newImagePath);
+            logger.info("✅ New profile picture saved with path: {}", newImagePath);
+            logger.info("📝 Profile picture field in entity: {}", profile.getProfilePicture());
         } else {
-            logger.info("No new image provided for update - keeping existing profile picture: {}", 
+            logger.info("ℹ️ No new image provided for update - keeping existing profile picture: {}", 
                        profile.getProfilePicture() != null ? profile.getProfilePicture() : "none");
         }
 
@@ -182,7 +188,15 @@ public class UserService {
             throw new IllegalArgumentException("Description is required for users with CHEF role");
         }
 
+        logger.info("💾 Saving updated profile to database...");
+        logger.info("   Profile ID: {}", profile.getId());
+        logger.info("   User ID: {}", userId);
+        logger.info("   Profile Picture before save: {}", profile.getProfilePicture());
+        
         UserProfile savedProfile = userProfileRepository.save(profile);
+        
+        logger.info("✅ Profile saved successfully!");
+        logger.info("   Profile Picture after save: {}", savedProfile.getProfilePicture());
         logger.debug("UserProfile updated for userId={}: [profilePicture={}, coordinate={}, description={}]",
                      userId, savedProfile.getProfilePicture(), savedProfile.getCoordinate(), savedProfile.getDescription());
         return savedProfile;
@@ -208,7 +222,13 @@ public class UserService {
     }
 
     private void validateCoordinate(String coordinate) {
-        if (coordinate == null || !COORDINATE_PATTERN.matcher(coordinate).matches()) {
+        // Allow null or empty coordinates (optional field)
+        if (coordinate == null || coordinate.trim().isEmpty()) {
+            return;
+        }
+        
+        // Validate format only if coordinate is provided
+        if (!COORDINATE_PATTERN.matcher(coordinate).matches()) {
             throw new IllegalArgumentException("Invalid coordinate format. Expected: 'latitude,longitude' or 'latitude, longitude' (e.g., '27.7172,85.3240' or '27.672956063330112, 85.31850913633565')");
         }
         try {
@@ -224,5 +244,45 @@ public class UserService {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Coordinate values must be valid numbers");
         }
+    }
+
+    @Transactional
+    public void updateDeliveryPersonLocation(Long deliveryId, String coordinate) {
+        logger.info("Updating delivery person location for userId={} to {}", deliveryId, coordinate);
+        
+        User user = userRepository.findById(deliveryId)
+                .orElseThrow(() -> new IllegalArgumentException("Delivery person not found with ID: " + deliveryId));
+        
+        // Verify the user is a delivery person
+        if (!"DELIVERY".equals(user.getRole())) {
+            throw new IllegalArgumentException("User is not a delivery person");
+        }
+        
+        // Get or create user profile
+        UserProfile profile = userProfileRepository.findByUserId(deliveryId);
+        if (profile == null) {
+            profile = new UserProfile();
+            profile.setUser(user);
+        }
+        
+        // Update coordinate
+        profile.setCoordinate(coordinate);
+        userProfileRepository.save(profile);
+        logger.info("Delivery person location updated successfully for userId={}", deliveryId);
+    }
+
+    public String getDeliveryPersonLocation(Long deliveryId) {
+        logger.info("Getting delivery person location for userId={}", deliveryId);
+        
+        User user = userRepository.findById(deliveryId)
+                .orElseThrow(() -> new IllegalArgumentException("Delivery person not found with ID: " + deliveryId));
+        
+        // Verify the user is a delivery person
+        if (!"DELIVERY".equals(user.getRole())) {
+            throw new IllegalArgumentException("User is not a delivery person");
+        }
+        
+        UserProfile profile = userProfileRepository.findByUserId(deliveryId);
+        return profile != null ? profile.getCoordinate() : null;
     }
 }

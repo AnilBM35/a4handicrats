@@ -10,6 +10,7 @@ import Card from '../components/ui/Card';
 import Banner from '../components/ui/Banner';
 import imagePathService from '../services/imageLocation/imagePath';
 import CryptoJS from 'crypto-js';
+import { toast } from 'react-toastify';
 
 const Checkout = () => {
   const { cartItems, getTotalPrice, clearCart } = useCart();
@@ -27,6 +28,30 @@ const Checkout = () => {
     specialInstructions: ''
   });
   const [deliveryCoordinates, setDeliveryCoordinates] = useState('[27.7172, 85.3240]');
+
+  // Debug cart items on mount
+  useEffect(() => {
+    console.log('=== CHECKOUT PAGE LOADED ===');
+    console.log('Cart items:', cartItems);
+    console.log('Cart items count:', cartItems.length);
+    if (cartItems.length > 0) {
+      console.log('First cart item structure:', cartItems[0]);
+      console.log('First cart item keys:', Object.keys(cartItems[0]));
+      console.log('First cart item foodId:', cartItems[0].foodId);
+      console.log('First cart item id:', cartItems[0].id);
+    }
+  }, [cartItems]);
+
+  // Authentication guard
+  useEffect(() => {
+    if (!user) {
+      toast.error('Please login to proceed to checkout', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
+      navigate('/login', { state: { from: '/checkout' } });
+    }
+  }, [user, navigate]);
 
   useEffect(() => {
     setFormData(prev => ({
@@ -78,7 +103,15 @@ const Checkout = () => {
   };
 
   const generateSignature = (data, secretKey) => {
-    return CryptoJS.HmacSHA256(data, secretKey).toString(CryptoJS.enc.Base64);
+    // eSewa requires HMAC-SHA256 signature in Base64 format
+    const hash = CryptoJS.HmacSHA256(data, secretKey);
+    const base64 = CryptoJS.enc.Base64.stringify(hash);
+    console.log('Signature generation:');
+    console.log('  Data:', data);
+    console.log('  Secret Key:', secretKey);
+    console.log('  Hash:', hash.toString());
+    console.log('  Base64:', base64);
+    return base64;
   };
 
   const handleEsewaPayment = async (e) => {
@@ -117,25 +150,51 @@ const Checkout = () => {
     addInput('product_code', productCode);
     addInput('product_service_charge', '0');
     addInput('product_delivery_charge', '0');
-    addInput('success_url', 'http://localhost:5173/payment-success');
-    addInput('failure_url', 'http://localhost:5173/payment-failure');
+    addInput('success_url', 'http://localhost:3000/payment-success');
+    addInput('failure_url', 'http://localhost:3000/payment-failure');
     addInput('signed_field_names', signedFieldNames);
     addInput('signature', signature);
+    
+    console.log('eSewa Payment Data:');
+    console.log('Total Amount:', totalAmount);
+    console.log('Transaction UUID:', transactionUuid);
+    console.log('Product Code:', productCode);
+    console.log('Signature:', signature);
+    console.log('Data for signature:', data);
 
     document.body.appendChild(form);
     form.submit();
     document.body.removeChild(form);
 
     try {
+      console.log('=== handleEsewaPayment ===');
+      console.log('User:', user);
+      console.log('Cart items for order:', cartItems);
+      
+      if (!user || !user.id) {
+        showBanner('error', 'You must be logged in to place an order');
+        return;
+      }
+      
       const orderData = {
-        userId: user?.id || 'guest',
-        items: cartItems.map(item => ({
-          id: item.foodId,
-          name: item.name,
-          price: item.price,
-          quantity: item.quantity,
-          imagePath: item.imagePath || item.imageUrl,
-        })),
+        userId: user.id,
+        items: cartItems.map(item => {
+          const productId = item.foodId || item.id;
+          console.log('Mapping cart item:', { 
+            foodId: item.foodId, 
+            id: item.id, 
+            productId,
+            name: item.name,
+            quantity: item.quantity
+          });
+          return {
+            id: productId,
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity,
+            imagePath: item.imagePath || item.imageUrl,
+          };
+        }),
         amount: totalAmount,
         paymentMethod: 'ESEWA',
         specialInstructions: formData.specialInstructions,
@@ -145,9 +204,12 @@ const Checkout = () => {
         deliveryPhone: formData.phone,
         deliveryCoordinates: deliveryCoordinates,
       };
+      console.log('Order data being sent:', orderData);
+      console.log('Order data items:', orderData.items);
       await createOrder(orderData);
       showBanner('info', 'Redirecting to eSewa for payment...');
     } catch (err) {
+      console.error('eSewa payment error:', err);
       showBanner('error', err.message || 'Failed to initiate payment. Please try again.');
     }
   };
@@ -167,15 +229,34 @@ const Checkout = () => {
 
     try {
       const totalAmount = Math.round((getTotalPrice() + 100) * 100) / 100;
+      console.log('=== handlePlaceOrder (Cash on Delivery) ===');
+      console.log('User:', user);
+      console.log('Cart items for order:', cartItems);
+      
+      if (!user || !user.id) {
+        showBanner('error', 'You must be logged in to place an order');
+        return;
+      }
+      
       const orderData = {
-        userId: user?.id || 'guest',
-        items: cartItems.map(item => ({
-          id: item.foodId,
-          name: item.name,
-          price: item.price,
-          quantity: item.quantity,
-          imagePath: item.imagePath || item.imageUrl,
-        })),
+        userId: user.id,
+        items: cartItems.map(item => {
+          const productId = item.foodId || item.id;
+          console.log('Mapping cart item:', { 
+            foodId: item.foodId, 
+            id: item.id, 
+            productId,
+            name: item.name,
+            quantity: item.quantity
+          });
+          return {
+            id: productId,
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity,
+            imagePath: item.imagePath || item.imageUrl,
+          };
+        }),
         amount: totalAmount,
         paymentMethod: formData.paymentMethod,
         specialInstructions: formData.specialInstructions,
@@ -183,6 +264,8 @@ const Checkout = () => {
         deliveryPhone: formData.phone,
         deliveryCoordinates: deliveryCoordinates,
       };
+      console.log('Order data being sent:', orderData);
+      console.log('Order data items:', orderData.items);
       const order = await createOrder(orderData);
       try {
         await clearCart();
@@ -216,7 +299,7 @@ const Checkout = () => {
       <div className="min-h-screen bg-gray-50 py-8 flex items-center justify-center">
         <Card className="p-6 text-center">
           <p className="text-red-600 mb-4">{banner.message}</p>
-          <Button onClick={() => navigate('/menu')}>Go to Menu</Button>
+          <Button onClick={() => navigate('/products')}>Go to Menu</Button>
         </Card>
       </div>
     );

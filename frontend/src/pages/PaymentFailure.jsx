@@ -53,7 +53,7 @@ const PaymentFailure = () => {
   };
 
   const handleContinueShopping = () => {
-    navigate('/menu');
+    navigate('/products');
   };
 
   const handleGoHome = () => {

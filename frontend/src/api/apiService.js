@@ -172,7 +172,7 @@ export const apiService = {
     return handleResponse(response);
   },
 
-  async getFoodsById(id, params = {}, token = null) {
+  async getProductsById(id, params = {}, token = null) {
     const queryString = new URLSearchParams({ userId: id, ...params }).toString();
     const endpoint = `/food/list/by-user${queryString ? `?${queryString}` : ''}`;
     const tokenFromStorage = localStorage.getItem('token');
@@ -181,39 +181,49 @@ export const apiService = {
     return result.data;
   },
 
-  async addFood(formData, token = null) {
+  async addProduct(formData, token = null) {
     const tokenFromStorage = localStorage.getItem('token');
     return this.postMultipart('/food/add', formData, tokenFromStorage);
   },
 
-  async updateFood(id, formData, token = null) {
+  async updateProduct(id, formData, token = null) {
     const tokenFromStorage = localStorage.getItem('token');
     return this.patchMultipart(`/food/update/${id}`, formData, tokenFromStorage);
   },
 
-  async deleteFood(id, token = null) {
+  async deleteProduct(id, token = null) {
     const tokenFromStorage = localStorage.getItem('token');
     return this.delete(`/food/delete/${id}`, tokenFromStorage);
   },
 
-  async getAllFoods(token = null) {
+  async getAllProducts(token = null) {
     const tokenFromStorage = localStorage.getItem('token');
     console.log(`Requesting: ${API_CONFIG.BASE_URL}/food/list with token: ${tokenFromStorage}`);
     const result = await this.get('/food/list', tokenFromStorage);
     return result.data;
   },
 
-  async addToCart(userId, foodId, quantity = 1, token = null) {
+  async getProductById(id, token = null) {
     const tokenFromStorage = localStorage.getItem('token');
-    const parsedFoodId = parseInt(foodId, 10);
-    if (isNaN(parsedFoodId)) {
+    console.log(`Requesting: ${API_CONFIG.BASE_URL}/food/${id} with token: ${tokenFromStorage}`);
+    const result = await this.get(`/food/${id}`, tokenFromStorage);
+    return result.data;
+  },
+
+  async addToCart(userId, foodId, quantity = 1, size = null, token = null) {
+    const tokenFromStorage = localStorage.getItem('token');
+    const parsedProductId = parseInt(foodId, 10);
+    if (isNaN(parsedProductId)) {
       throw new Error('Invalid foodId: must be a valid number');
     }
     const parsedUserId = parseInt(userId, 10);
     if (isNaN(parsedUserId)) {
       throw new Error('Invalid userId: must be a valid number');
     }
-    const endpoint = `/cart?userId=${parsedUserId}&foodId=${parsedFoodId}&quantity=${quantity}`;
+    let endpoint = `/cart?userId=${parsedUserId}&foodId=${parsedProductId}&quantity=${quantity}`;
+    if (size) {
+      endpoint += `&size=${encodeURIComponent(size)}`;
+    }
     console.log(`Requesting: ${API_CONFIG.BASE_URL}${endpoint} with token: ${tokenFromStorage}`);
     const response = await this.post(endpoint, {}, tokenFromStorage);
     console.log('Add to cart response:', response);
@@ -228,47 +238,35 @@ export const apiService = {
     return result.data || [];
   },
 
-  async increaseCartQuantity(userId, foodId, token = null) {
+  async increaseCartQuantity(cartItemId, token = null) {
     const tokenFromStorage = localStorage.getItem('token');
-    const parsedFoodId = parseInt(foodId, 10);
-    if (isNaN(parsedFoodId)) {
-      throw new Error('Invalid foodId: must be a valid number');
+    const parsedCartItemId = parseInt(cartItemId, 10);
+    if (isNaN(parsedCartItemId)) {
+      throw new Error('Invalid cartItemId: must be a valid number');
     }
-    const parsedUserId = parseInt(userId, 10);
-    if (isNaN(parsedUserId)) {
-      throw new Error('Invalid userId: must be a valid number');
-    }
-    const endpoint = `/cart/increase/${parsedFoodId}?userId=${parsedUserId}`;
+    const endpoint = `/cart/increase/${parsedCartItemId}`;
     console.log(`Requesting: ${API_CONFIG.BASE_URL}${endpoint} with token: ${tokenFromStorage}`);
     return this.put(endpoint, {}, tokenFromStorage);
   },
 
-  async decreaseCartQuantity(userId, foodId, token = null) {
+  async decreaseCartQuantity(cartItemId, token = null) {
     const tokenFromStorage = localStorage.getItem('token');
-    const parsedFoodId = parseInt(foodId, 10);
-    if (isNaN(parsedFoodId)) {
-      throw new Error('Invalid foodId: must be a valid number');
+    const parsedCartItemId = parseInt(cartItemId, 10);
+    if (isNaN(parsedCartItemId)) {
+      throw new Error('Invalid cartItemId: must be a valid number');
     }
-    const parsedUserId = parseInt(userId, 10);
-    if (isNaN(parsedUserId)) {
-      throw new Error('Invalid userId: must be a valid number');
-    }
-    const endpoint = `/cart/decrease/${parsedFoodId}?userId=${parsedUserId}`;
+    const endpoint = `/cart/decrease/${parsedCartItemId}`;
     console.log(`Requesting: ${API_CONFIG.BASE_URL}${endpoint} with token: ${tokenFromStorage}`);
     return this.put(endpoint, {}, tokenFromStorage);
   },
 
-  async deleteCartItem(userId, foodId, token = null) {
+  async deleteCartItem(cartItemId, token = null) {
     const tokenFromStorage = localStorage.getItem('token');
-    const parsedFoodId = parseInt(foodId, 10);
-    if (isNaN(parsedFoodId)) {
-      throw new Error('Invalid foodId: must be a valid number');
+    const parsedCartItemId = parseInt(cartItemId, 10);
+    if (isNaN(parsedCartItemId)) {
+      throw new Error('Invalid cartItemId: must be a valid number');
     }
-    const parsedUserId = parseInt(userId, 10);
-    if (isNaN(parsedUserId)) {
-      throw new Error('Invalid userId: must be a valid number');
-    }
-    const endpoint = `/cart/${parsedFoodId}?userId=${parsedUserId}`;
+    const endpoint = `/cart/${parsedCartItemId}`;
     console.log(`Requesting: ${API_CONFIG.BASE_URL}${endpoint} with token: ${tokenFromStorage}`);
     return this.delete(endpoint, tokenFromStorage);
   },
@@ -502,28 +500,28 @@ export const apiService = {
     return handleResponse(response);
   },
 
-  async getFoodFeeds(token = null) {
+  async getProductFeeds(token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log(`Requesting: ${API_CONFIG.BASE_URL}/food-feed with token: ${tokenFromStorage}`);
     try {
       const result = await this.get('/food-feed', tokenFromStorage);
       return result.data || [];
     } catch (error) {
-      console.error('Error fetching food feeds:', error);
-      throw new Error('Failed to fetch food feeds');
+      console.error('Error fetching product feeds:', error);
+      throw new Error('Failed to fetch product feeds');
     }
   },
 
-  async getFoodFeedById(id, token = null) {
+  async getProductFeedById(id, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log(`Requesting: ${API_CONFIG.BASE_URL}/food-feed/${id} with token: ${tokenFromStorage}`);
     const result = await this.get(`/food-feed/${id}`, tokenFromStorage);
     return result.data;
   },
 
-  async createFoodFeed(formData, token = null) {
+  async createProductFeed(formData, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
-    console.log(`Creating food feed with formData:`, formData);
+    console.log(`Creating product feed with formData:`, formData);
     const headers = {
       ...(tokenFromStorage && { Authorization: `Bearer ${tokenFromStorage}` }),
     };
@@ -557,10 +555,10 @@ export const apiService = {
     return handleResponse(response);
   },
 
-  async likeFoodFeed(feedId, userId, token = null) {
+  async likeProductFeed(feedId, userId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     
-    console.log(`Liking food feed: ${feedId} with userId: ${userId}`);
+    console.log(`Liking product feed: ${feedId} with userId: ${userId}`);
     // Send userId as query parameter instead of request body
     const result = await this.post(`/food-feed/${feedId}/like?userId=${userId}`, {}, tokenFromStorage);
     return result;
@@ -574,25 +572,127 @@ export const apiService = {
     return result;
   },
 
-  async getUserFoodFeeds(userId, token = null) {
+  async getUserProductFeeds(userId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log(`Requesting: ${API_CONFIG.BASE_URL}/food-feed/user/${userId} with token: ${tokenFromStorage}`);
     const result = await this.get(`/food-feed/user/${userId}`, tokenFromStorage);
     return result.data || [];
   },
 
-  async deleteFoodFeed(feedId, token = null) {
+  async deleteProductFeed(feedId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
-    console.log(`Deleting food feed: ${feedId}`);
+    console.log(`Deleting product feed: ${feedId}`);
     const result = await this.delete(`/food-feed/${feedId}`, tokenFromStorage);
     return result;
   },
 
-  async updateFoodFeedStatus(feedId, status, token = null) {
+  async updateProductFeedStatus(feedId, status, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     const data = { status };
-    console.log(`Updating food feed status: ${feedId} to ${status}`);
+    console.log(`Updating product feed status: ${feedId} to ${status}`);
     const result = await this.put(`/food-feed/${feedId}/status`, data, tokenFromStorage);
+    return result;
+  },
+
+  // Comment APIs
+  async getCommentsByProduct(productId, userId = null, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    const userIdParam = userId ? `?userId=${userId}` : '';
+    console.log(`Fetching comments for product: ${productId}`);
+    const result = await this.get(`/comments/product/${productId}${userIdParam}`, tokenFromStorage);
+    return result;
+  },
+
+  async addComment(data, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log('Adding comment:', data);
+    const result = await this.post('/comments', data, tokenFromStorage);
+    return result;
+  },
+
+  async updateComment(commentId, data, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log(`Updating comment: ${commentId}`, data);
+    const result = await this.put(`/comments/${commentId}`, data, tokenFromStorage);
+    return result;
+  },
+
+  async deleteComment(commentId, userId, isAdmin = false, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log(`Deleting comment: ${commentId}`);
+    const result = await this.delete(`/comments/${commentId}?userId=${userId}&isAdmin=${isAdmin}`, tokenFromStorage);
+    return result;
+  },
+
+  async toggleCommentLike(commentId, userId, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    const data = { userId };
+    console.log(`Toggling like for comment: ${commentId}`);
+    const result = await this.post(`/comments/${commentId}/like`, data, tokenFromStorage);
+    return result;
+  },
+
+  async getAllComments(token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log('Fetching all comments for admin');
+    const result = await this.get('/comments/all', tokenFromStorage);
+    return result;
+  },
+
+  // User Management APIs
+  async getAllUsers(token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log('Fetching all users');
+    const result = await this.get('/auth/users', tokenFromStorage);
+    return result;
+  },
+
+  async deleteUser(userId, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log('Deleting user:', userId);
+    const result = await this.delete(`/auth/users/${userId}`, tokenFromStorage);
+    return result;
+  },
+
+  // Contact Message APIs
+  async submitContactMessage(contactData, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log('Submitting contact message:', contactData);
+    const result = await this.post('/contact/submit', contactData, tokenFromStorage);
+    return result;
+  },
+
+  async getAllContactMessages(token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log('Fetching all contact messages');
+    const result = await this.get('/contact/all', tokenFromStorage);
+    return result;
+  },
+
+  async getUnreadContactMessages(token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log('Fetching unread contact messages');
+    const result = await this.get('/contact/unread', tokenFromStorage);
+    return result;
+  },
+
+  async markContactMessageAsRead(messageId, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log('Marking contact message as read:', messageId);
+    const result = await this.put(`/contact/${messageId}/read`, {}, tokenFromStorage);
+    return result;
+  },
+
+  async deleteContactMessage(messageId, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    console.log('Deleting contact message:', messageId);
+    const result = await this.delete(`/contact/${messageId}`, tokenFromStorage);
+    return result;
+  },
+
+  async getUnreadContactCount(token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    const result = await this.get('/contact/unread/count', tokenFromStorage);
     return result;
   },
 };

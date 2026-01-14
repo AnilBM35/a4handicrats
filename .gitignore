@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/target/
+backend/.mvn/
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+backend/.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+backend/logs/
+/tmp/backend.log
+
+# Build outputs
+frontend/dist/
+frontend/build/
+backend/target/
+
+# Uploads (keep structure but ignore actual files)
+backend/uploads/images/*
+!backend/uploads/images/.gitkeep
+backend/uploads/videos/*
+!backend/uploads/videos/.gitkeep
+
+# Database
+*.sql.bak
+*.db
+*.sqlite
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Maven
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# Spring Boot
+backend/HELP.md

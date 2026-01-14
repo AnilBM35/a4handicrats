@@ -30,8 +30,8 @@ const CartSidebar = () => {
     await updateQuantity(id, newQuantity);
   };
 
-  const handleRemoveFromCart = async (id) => {
-    await removeFromCart(id);
+  const handleRemoveFromCart = async (cartItemId) => {
+    await removeFromCart(cartItemId);
   };
 
   const handleClearCart = async () => {
@@ -97,11 +97,11 @@ const CartSidebar = () => {
                       />
                       <div className="flex-1 min-w-0">
                         <h3 className="font-semibold text-gray-900 truncate">{item.name || 'Unknown Item'}</h3>
-                        <p className="text-sm text-gray-600 mb-1">{item.chef || 'Unknown Chef'}</p>
+                        <p className="text-sm text-gray-600 mb-1">Size: {item.size || item.selectedSize || 'N/A'}</p>
                         <div className="flex items-center justify-between">
                           <p className="text-lg font-bold text-primary-600">NRs.{(item.price || 0).toFixed(2)}</p>
                           <button
-                            onClick={() => handleRemoveFromCart(item.foodId)}
+                            onClick={() => handleRemoveFromCart(item.id)}
                             className="p-1 hover:bg-red-100 rounded transition-colors duration-200"
                             aria-label={`Remove ${item.name} from cart`}
                           >
@@ -114,7 +114,7 @@ const CartSidebar = () => {
                     <div className="flex items-center justify-between mt-4">
                       <div className="flex items-center space-x-3">
                         <button
-                          onClick={() => handleUpdateQuantity(item.foodId, item.quantity - 1)}
+                          onClick={() => handleUpdateQuantity(item.id, item.quantity - 1)}
                           className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors duration-200 disabled:opacity-50"
                           disabled={item.quantity <= 1 || loading}
                           aria-label="Decrease quantity"
@@ -123,7 +123,7 @@ const CartSidebar = () => {
                         </button>
                         <span className="w-8 text-center font-semibold text-lg" aria-live="polite">{item.quantity || 0}</span>
                         <button
-                          onClick={() => handleUpdateQuantity(item.foodId, item.quantity + 1)}
+                          onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)}
                           className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors duration-200"
                           disabled={loading}
                           aria-label="Increase quantity"
@@ -153,12 +153,12 @@ const CartSidebar = () => {
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-gray-600">Delivery Fee</span>
-                  <span className="font-medium text-green-600">FREE</span>
+                  <span className="font-medium">NRs.100.00</span>
                 </div>
                 <div className="border-t border-gray-200 pt-2">
                   <div className="flex items-center justify-between">
                     <span className="text-lg font-semibold text-gray-900">Total</span>
-                    <span className="text-2xl font-bold text-primary-600">NRs.{getTotalPrice().toFixed(2)}</span>
+                    <span className="text-2xl font-bold text-primary-600">NRs.{(getTotalPrice() + 100).toFixed(2)}</span>
                   </div>
                 </div>
               </div>
@@ -189,7 +189,7 @@ const CartSidebar = () => {
               <button
                 onClick={() => {
                   setIsCartOpen(false);
-                  navigate('/menu');
+                  navigate('/products');
                 }}
                 className="w-full text-center text-primary-600 hover:text-primary-700 font-medium py-2 transition-colors duration-200"
                 aria-label="Continue shopping"

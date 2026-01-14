@@ -6,6 +6,7 @@ import Input from '../../components/ui/Input';
 import Card from '../../components/ui/Card';
 import { apiService } from '../../api/apiService';
 import { useAuth } from '../../context/AuthContext';
+import { toast } from 'react-toastify';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -28,11 +29,11 @@ const Login = () => {
         if (user.role === 'CHEF' || user.role === 'USER' || user.role === 'DELIVERY') {
           login(user, storedToken); // Update AuthContext
           if (user.role === 'CHEF') {
-            navigate('/chef-dashboard');
+            navigate('/admin-dashboard');
           } else if (user.role === 'DELIVERY') {
             navigate('/delivery-dashboard');
           } else {
-            navigate('/menu');
+            navigate('/products');
           }
         }
       } catch (err) {
@@ -73,18 +74,38 @@ const Login = () => {
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(userData));
       login(userData, token); // Use AuthContext login
-      if (user.role === 'CHEF') {
-        navigate('/chef-dashboard');
-      } else if (user.role === 'DELIVERY') {
-        navigate('/delivery-dashboard');
+      
+      // Check if there's a redirect URL saved
+      const redirectUrl = localStorage.getItem('redirectAfterLogin');
+      
+      // ALWAYS redirect based on role, ignore saved URL if it doesn't match role
+      if (userData.role === 'CHEF') {
+        localStorage.removeItem('redirectAfterLogin');
+        navigate('/admin-dashboard', { replace: true });
+      } else if (userData.role === 'DELIVERY') {
+        localStorage.removeItem('redirectAfterLogin');
+        navigate('/delivery-dashboard', { replace: true });
+      } else if (userData.role === 'USER') {
+        // Only regular users can use saved redirect URL
+        if (redirectUrl && !redirectUrl.includes('admin') && !redirectUrl.includes('delivery')) {
+          localStorage.removeItem('redirectAfterLogin');
+          navigate(redirectUrl, { replace: true });
+        } else {
+          navigate('/', { replace: true });
+        }
       } else {
-        navigate('/menu');
+        navigate('/', { replace: true });
       }
     } catch (err) {
       console.error('Login error:', err);
-      setError(err.message || 'Login failed. Please check your network or credentials.');
+      const errorMsg = err.message || 'Login failed. Please check your network or credentials.';
+      setError(errorMsg);
+      toast.error(errorMsg, {
+        position: 'top-right',
+        autoClose: 3000,
+      });
       if (err.message.includes('Failed to fetch')) {
-        console.warn('Possible BASE_URL issue:', API_CONFIG.BASE_URL);
+        console.warn('Backend server may not be running. Please check if backend is running on port 8080.');
       }
     } finally {
       setIsLoading(false);
@@ -92,18 +113,28 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <div className="mb-8">
-            <div className="w-24 h-24 bg-gradient-to-br from-green-100 to-emerald-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-              <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center">
-                <span className="text-white font-bold text-xl">O</span>
-              </div>
+            <div className="w-28 h-28 bg-gradient-to-br from-blue-100 to-indigo-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg overflow-hidden p-4">
+              <img 
+                src="/logo.png" 
+                alt="A4 Handicraft Logo" 
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  // Fallback if logo not found - show "A4" text
+                  e.target.style.display = 'none';
+                  const fallback = document.createElement('div');
+                  fallback.className = 'w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center';
+                  fallback.innerHTML = '<span class="text-white font-bold text-xl">A4</span>';
+                  e.target.parentElement.appendChild(fallback);
+                }}
+              />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-gray-900 mb-2">Sign In</h2>
-          <p className="text-gray-600">Access your account to order or manage your kitchen</p>
+          <p className="text-gray-600">Access your account to shop premium handicraft products</p>
         </div>
 
         <Card className="p-8">
@@ -152,7 +183,7 @@ const Login = () => {
             <div className="text-sm text-right">
               <Link
                 to="/forgot-password"
-                className="text-green-600 hover:text-green-700 transition-colors duration-200"
+                className="text-blue-600 hover:text-blue-700 transition-colors duration-200"
               >
                 Forgot your password?
               </Link>
@@ -171,7 +202,7 @@ const Login = () => {
                 Don't have an account?{' '}
                 <Link
                   to="/signup"
-                  className="text-green-600 hover:text-green-700 font-medium transition-colors duration-200"
+                  className="text-blue-600 hover:text-blue-700 font-medium transition-colors duration-200"
                 >
                   Sign up
                 </Link>

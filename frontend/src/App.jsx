@@ -3,7 +3,8 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
 import Home from './pages/Home';
-import Menu from './pages/Menu';
+import Products from './pages/Products';
+import ProductDetail from './pages/ProductDetail';
 import Stores from './pages/Stores';
 import Login from './pages/auth/Login';
 import Signup from './pages/auth/Signup';
@@ -14,7 +15,8 @@ import Dashboard from './pages/Dashboard';
 import { AuthContext, AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { OrderProvider } from './context/OrderContext';
-import ChefDashboard from './pages/chef/ChefDashboard';
+import { FavoritesProvider } from './context/FavoritesContext';
+import AdminDashboard from './pages/admin/AdminDashboard'; // Admin/Shopkeeper Dashboard
 import DeliveryDashboard from './pages/delivery/DeliveryDashboard';
 import OrderTracking from './pages/delivery/OrderTracking';
 import Checkout from './pages/Checkout';
@@ -24,6 +26,10 @@ import OrderSuccess from './pages/OrderSuccess';
 import MyOrders from './pages/MyOrders';
 import Offers from './pages/offers/Offers';
 import Feed from './pages/feed/Feed';
+import Categories from './pages/Categories';
+import AboutUs from './pages/AboutUs';
+import Contact from './pages/Contact';
+import FloatingWhatsApp from './components/ui/FloatingWhatsApp';
 
 // Error Boundary Component
 class ErrorBoundary extends React.Component {
@@ -58,8 +64,8 @@ class ErrorBoundary extends React.Component {
   }
 }
 
-// ProtectedRoute component
-const ProtectedRoute = ({ children, allowedRole }) => {
+// ProtectedRoute component with enhanced security
+const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, loading } = useContext(AuthContext);
   const location = useLocation();
 
@@ -73,12 +79,20 @@ const ProtectedRoute = ({ children, allowedRole }) => {
     );
   }
 
+  // Not logged in - redirect to login
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
-  if (user.role && allowedRole && user.role !== allowedRole) {
-    return <Navigate to="/menu" replace state={{ from: location }} />;
+  // Check if user has required role
+  if (allowedRoles && allowedRoles.length > 0) {
+    if (!user.role || !allowedRoles.includes(user.role)) {
+      // Unauthorized - redirect to home with error
+      return <Navigate to="/" replace state={{ 
+        error: 'You do not have permission to access this page',
+        from: location 
+      }} />;
+    }
   }
 
   return children;
@@ -88,8 +102,8 @@ const ProtectedRoute = ({ children, allowedRole }) => {
 const LayoutWrapper = ({ children }) => {
   const location = useLocation();
   
-  // Routes that should not have Header/Footer (chef and delivery dashboards)
-  const dashboardRoutes = ['/chef-dashboard', '/delivery-dashboard'];
+  // Routes that should not have Header/Footer (admin and delivery dashboards)
+  const dashboardRoutes = ['/chef-dashboard', '/admin-dashboard', '/delivery-dashboard'];
   const isDashboardRoute = dashboardRoutes.includes(location.pathname);
   
   if (isDashboardRoute) {
@@ -103,6 +117,8 @@ const LayoutWrapper = ({ children }) => {
       <Header />
       <main className="flex-1">{children}</main>
       <Footer />
+      {/* Floating WhatsApp button for all non-dashboard pages */}
+      <FloatingWhatsApp />
     </div>
   );
 };
@@ -111,14 +127,19 @@ function App() {
   return (
     <AuthProvider>
       <CartProvider>
-        <OrderProvider>
-          <Router>
+        <FavoritesProvider>
+          <OrderProvider>
+            <Router>
             <ErrorBoundary>
               <LayoutWrapper>
                 <Routes>
                   <Route path="/" element={<Home />} />
-                  <Route path="/menu" element={<Menu />} />
+                  <Route path="/products" element={<Products />} />
+                  <Route path="/product/:id" element={<ProductDetail />} />
+                  <Route path="/categories" element={<Categories />} />
                   <Route path="/stores" element={<Stores />} />
+                  <Route path="/about" element={<AboutUs />} />
+                  <Route path="/contact" element={<Contact />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/signup" element={<Signup />} />
                   <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -132,37 +153,45 @@ function App() {
                   <Route path="/payment-failure" element={<PaymentFailure />} />
                   <Route path="/order-success" element={<OrderSuccess />} />
                   <Route path="/my-orders" element={<MyOrders />} />
-                  <Route path='/delivery-dashboard' element={<DeliveryDashboard/>}/>
+                  
+                  {/* User Dashboard - Any logged in user */}
                   <Route
                     path="/dashboard"
                     element={
-                      <ProtectedRoute allowedRole={null}>
+                      <ProtectedRoute allowedRoles={['USER', 'CHEF', 'DELIVERY']}>
                         <Dashboard />
                       </ProtectedRoute>
                     }
                   />
+
+                  {/* Admin/Shopkeeper Dashboard - CHEF role only */}
                   <Route
-                    path="/chef-dashboard"
+                    path="/admin-dashboard"
                     element={
-                      <ProtectedRoute allowedRole="CHEF">
-                        <ChefDashboard />
+                      <ProtectedRoute allowedRoles={['CHEF']}>
+                        <AdminDashboard />
                       </ProtectedRoute>
                     }
                   />
-                  {/* <Route
+
+                  {/* Delivery Dashboard - DELIVERY role only */}
+                  <Route
                     path="/delivery-dashboard"
                     element={
-                      <ProtectedRoute allowedRole="DELIVERY">
+                      <ProtectedRoute allowedRoles={['DELIVERY']}>
                         <DeliveryDashboard />
                       </ProtectedRoute>
                     }
-                  /> */}
+                  />
+
+                  {/* Catch all - redirect to home */}
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </LayoutWrapper>
             </ErrorBoundary>
-          </Router>
-        </OrderProvider>
+            </Router>
+          </OrderProvider>
+        </FavoritesProvider>
       </CartProvider>
     </AuthProvider>
   );

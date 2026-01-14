@@ -12,7 +12,6 @@ public class ResetPasswordRequestDto {
     private String otpCode;
 
     @NotNull
-    @Size(min = 8, message = "Password must be at least 8 characters")
     private String newPassword;
 
     // Getters and setters

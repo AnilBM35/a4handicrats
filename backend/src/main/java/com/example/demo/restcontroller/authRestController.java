@@ -12,6 +12,7 @@ import com.example.demo.model.UserProfile;
 import com.example.demo.repository.OtpRepository;
 import com.example.demo.repository.PendingUserRepository;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.repository.UserProfileRepository;
 import com.example.demo.service.EmailService;
 import com.example.demo.service.JwtService;
 import com.example.demo.service.UserService;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -52,6 +54,9 @@ public class AuthRestController {
 
     @Autowired
     private UserService userService; // Add UserService dependency
+
+    @Autowired
+    private UserProfileRepository userProfileRepository;
 
     @PostMapping("/register")
     @Transactional
@@ -212,6 +217,16 @@ public class AuthRestController {
 
         User user = userOptional.get();
         String hashedPassword = DigestUtils.sha3_256Hex(loginRequest.getPassword());
+        
+        // Debug logging
+        System.out.println("=== LOGIN DEBUG ===");
+        System.out.println("Email: " + loginRequest.getEmail());
+        System.out.println("Input password (plain): " + loginRequest.getPassword());
+        System.out.println("Input password (hashed): " + hashedPassword);
+        System.out.println("Stored password (hashed): " + user.getPassword());
+        System.out.println("Passwords match: " + user.getPassword().equals(hashedPassword));
+        System.out.println("==================");
+        
         if (!user.getPassword().equals(hashedPassword)) {
             response.put("status", "error");
             response.put("message", "Invalid email or password.");
@@ -314,8 +329,21 @@ public class AuthRestController {
         }
 
         User user = userOptional.get();
-        user.setPassword(DigestUtils.sha3_256Hex(request.getNewPassword()));
+        String newHashedPassword = DigestUtils.sha3_256Hex(request.getNewPassword());
+        
+        // Debug logging
+        System.out.println("=== RESET PASSWORD DEBUG ===");
+        System.out.println("Email: " + request.getEmail());
+        System.out.println("New password (plain): " + request.getNewPassword());
+        System.out.println("New password (hashed): " + newHashedPassword);
+        System.out.println("Old password (hashed): " + user.getPassword());
+        System.out.println("============================");
+        
+        user.setPassword(newHashedPassword);
         userRepo.save(user);
+        
+        System.out.println("Password updated in database: " + user.getPassword());
+        System.out.println("============================");
 
         otpRepo.deleteByEmail(request.getEmail());
 
@@ -385,5 +413,47 @@ public class AuthRestController {
         response.put("status", "success");
         response.put("message", "Test API successful");
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/auth/users")
+    public ResponseEntity<Map<String, Object>> getAllUsers() {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            List<User> users = userRepo.findAll();
+            
+            // Enhance users with profile pictures
+            List<Map<String, Object>> usersWithProfiles = users.stream().map(user -> {
+                Map<String, Object> userMap = new HashMap<>();
+                userMap.put("id", user.getId());
+                userMap.put("username", user.getUsername());
+                userMap.put("email", user.getEmail());
+                userMap.put("role", user.getRole());
+                userMap.put("phoneNumber", user.getPhoneNumber());
+                userMap.put("phone", user.getPhoneNumber());
+                
+                // Get profile data
+                UserProfile profile = userProfileRepository.findByUserId(user.getId());
+                if (profile != null) {
+                    userMap.put("profilePicture", profile.getProfilePicture());
+                    userMap.put("location", profile.getCoordinate());
+                    userMap.put("address", profile.getCoordinate());
+                } else {
+                    userMap.put("profilePicture", null);
+                    userMap.put("location", null);
+                    userMap.put("address", null);
+                }
+                
+                return userMap;
+            }).toList();
+            
+            response.put("status", "success");
+            response.put("message", "Users retrieved successfully");
+            response.put("data", usersWithProfiles);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("status", "error");
+            response.put("message", "Failed to retrieve users: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
     }
 }

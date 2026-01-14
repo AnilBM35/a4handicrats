@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { User, Plus, Edit, Trash2, Upload, Star, Clock, MapPin, Phone, Mail, ChefHat, TrendingUp, Package, DollarSign, MessageCircle, Image, Video } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { User, Plus, Edit, Trash2, Upload, Star, Clock, MapPin, Phone, Mail, Store, TrendingUp, Package, DollarSign, MessageCircle, Image, Video, ThumbsUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { apiService } from '../../api/apiService';
 import Modal from '../../components/ui/Modal';
@@ -10,9 +11,11 @@ import { getImageUrl, getVideoUrl } from '../../services/imageLocation/imagePath
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Banner from '../../components/ui/Banner';
+import { toast } from 'react-toastify';
 
-const ChefDashboard = () => {
+const AdminDashboard = () => {
   const { user, logout, setUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [editProfileData, setEditProfileData] = useState({
@@ -26,8 +29,15 @@ const ChefDashboard = () => {
     description: user?.description || '',
   });
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
-  const [foodItems, setFoodItems] = useState([]);
+  
+  // Get active tab from URL params, default to 'overview'
+  const activeTab = searchParams.get('tab') || 'overview';
+  
+  // Function to change tab and update URL
+  const setActiveTab = (tab) => {
+    setSearchParams({ tab });
+  };
+  const [products, setProducts] = useState([]);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [formData, setFormData] = useState({
@@ -35,12 +45,16 @@ const ChefDashboard = () => {
     description: '',
     originalPrice: '',
     available: true,
-    image: null,
-    preparationTime: '',
-    tags: '',
+    images: [null, null, null], // Support 3 images
+    sizes: {
+      S: { available: false, stock: 0 },
+      M: { available: false, stock: 0 },
+      L: { available: false, stock: 0 }
+    },
+    category: '',
     discountPercentage: ''
   });
-  const [imagePreview, setImagePreview] = useState(null);
+  const [imagePreviews, setImagePreviews] = useState([null, null, null]);
   const [orders, setOrders] = useState([]);
   const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
   const [feeds, setFeeds] = useState([]);
@@ -58,6 +72,23 @@ const ChefDashboard = () => {
       serves: '',
       image: null,
     },
+  });
+  const [users, setUsers] = useState([]);
+  const [comments, setComments] = useState([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [loadingComments, setLoadingComments] = useState(false);
+  
+  // Contact Messages State
+  const [contactMessages, setContactMessages] = useState([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [showEditUserModal, setShowEditUserModal] = useState(false);
+  const [editUserData, setEditUserData] = useState({
+    username: '',
+    email: '',
+    phone: '',
+    address: '',
+    role: 'USER'
   });
 
   // Fetch and sync user profile on mount
@@ -98,54 +129,47 @@ const ChefDashboard = () => {
     fetchUserProfile();
   }, []); // Empty dependency array - only run on mount
 
-  // Helper for reverse geocoding
-  const fetchAddressFromCoords = async (lat, lng) => {
-    try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
-      const data = await response.json();
-      return data.display_name || `${lat},${lng}`;
-    } catch {
-      return `${lat},${lng}`;
-    }
-  };
-
-  // Update fetchLiveLocation to use reverse geocoding
+  // Get live location (without reverse geocoding to avoid CORS issues)
   const fetchLiveLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        async (position) => {
+        (position) => {
           const lat = position.coords.latitude;
           const lng = position.coords.longitude;
-          const address = await fetchAddressFromCoords(lat, lng);
           setEditProfileData((prev) => ({
             ...prev,
-            location: address,
             coordinate: `${lat},${lng}`,
           }));
+          toast.info('Location coordinates captured! You can manually enter your address in the Location field.', {
+            position: 'top-right',
+            autoClose: 3000,
+          });
         },
-        () => {
-          console.error('Error getting location');
-          // Optionally show error banner
+        (error) => {
+          console.error('Error getting location:', error);
+          toast.error('Could not get your location. Please enter manually.', {
+            position: 'top-right',
+            autoClose: 3000,
+          });
         }
       );
+    } else {
+      toast.error('Geolocation is not supported by your browser.', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     }
   };
 
+  // Load products on mount
   useEffect(() => {
-    if (showEditProfile) {
-      fetchLiveLocation();
-    }
-  }, [showEditProfile]);
-
-  // Load food items on mount
-  useEffect(() => {
-    const loadFoodItems = async () => {
+    const loadProducts = async () => {
       try {
         const userData = JSON.parse(localStorage.getItem('user'));
         if (!userData || !userData.id) return;
         const id = userData.id;
-        const result = await apiService.getFoodsById(id);
-        setFoodItems(result.map(item => ({
+        const result = await apiService.getProductsById(id);
+        setProducts(result.map(item => ({
           id: item.id,
           name: item.name,
           description: item.description,
@@ -160,11 +184,11 @@ const ChefDashboard = () => {
           orders: Math.floor(Math.random() * 100) + 10 // Simulated orders
         })));
       } catch (error) {
-        console.error('Error loading food items:', error);
+        console.error('Error loading products:', error);
         // Optionally show error banner
       }
     };
-    loadFoodItems();
+    loadProducts();
   }, []);
 
   // Load orders on mount
@@ -173,8 +197,9 @@ const ChefDashboard = () => {
       try {
         const userData = JSON.parse(localStorage.getItem('user'));
         if (!userData || !userData.id) return;
-        const chefId = userData.id;
-        const result = await apiService.getOrdersByChefId(chefId);
+        const shopkeeperId = userData.id;
+        // Use getOrdersByChefId since "chef" and "shopkeeper/admin" are the same role
+        const result = await apiService.getOrdersByChefId(shopkeeperId);
         if (result && result.data) {
           // Fetch customer details for each order
           const ordersWithCustomerData = await Promise.all(
@@ -210,18 +235,18 @@ const ChefDashboard = () => {
       try {
         const userData = JSON.parse(localStorage.getItem('user'));
         if (!userData || !userData.id) return;
-        const chefId = userData.id;
+        const shopkeeperId = userData.id;
         const token = userData.token || user?.token;
-        const result = await apiService.getFoodFeeds(token);
+        const result = await apiService.getProductFeeds(token);
         if (result && Array.isArray(result)) {
-          // Filter feeds by current chef (check chef.username or chef.id)
-          const chefFeeds = result.filter(feed => 
-            feed.chef && (
-              feed.chef.username === userData.username || 
-              feed.chef.id === chefId
+          // Filter feeds by current shopkeeper (check shopkeeper.username or shopkeeper.id)
+          const shopkeeperFeeds = result.filter(feed => 
+            feed.shopkeeper && (
+              feed.shopkeeper.username === userData.username || 
+              feed.shopkeeper.id === shopkeeperId
             )
           );
-          setFeeds(chefFeeds);
+          setFeeds(shopkeeperFeeds);
         }
       } catch (error) {
         console.error('Error loading feeds:', error);
@@ -229,6 +254,60 @@ const ChefDashboard = () => {
     };
     loadFeeds();
   }, [user?.token]);
+
+  // Load users when users tab is active
+  useEffect(() => {
+    const loadUsers = async () => {
+      if (activeTab !== 'users') return;
+      try {
+        setLoadingUsers(true);
+        const result = await apiService.getAllUsers();
+        // Filter out admin users (CHEF role)
+        const nonAdminUsers = (result.data || []).filter(u => u.role !== 'CHEF');
+        setUsers(nonAdminUsers);
+      } catch (error) {
+        console.error('Error loading users:', error);
+      } finally {
+        setLoadingUsers(false);
+      }
+    };
+    loadUsers();
+  }, [activeTab]);
+
+  // Load comments when comments tab is active
+  useEffect(() => {
+    const loadComments = async () => {
+      if (activeTab !== 'comments') return;
+      try {
+        setLoadingComments(true);
+        const result = await apiService.getAllComments();
+        setComments(result.data || []);
+      } catch (error) {
+        console.error('Error loading comments:', error);
+      } finally {
+        setLoadingComments(false);
+      }
+    };
+    loadComments();
+  }, [activeTab]);
+
+  // Load contact messages when messages tab is active
+  useEffect(() => {
+    const loadContactMessages = async () => {
+      if (activeTab !== 'messages') return;
+      try {
+        setLoadingMessages(true);
+        const result = await apiService.getAllContactMessages();
+        setContactMessages(result.data || []);
+      } catch (error) {
+        console.error('Error loading contact messages:', error);
+        toast.error('Failed to load contact messages');
+      } finally {
+        setLoadingMessages(false);
+      }
+    };
+    loadContactMessages();
+  }, [activeTab]);
 
   const getOrdersByStatus = (status) => {
     if (status === 'ALL') return orders;
@@ -239,16 +318,23 @@ const ChefDashboard = () => {
     try {
       const userData = JSON.parse(localStorage.getItem('user'));
       if (!userData || !userData.id) return;
-      const chefId = userData.id;
-      const result = await apiService.updateOrderStatus(orderId, newStatus, chefId);
+      const shopkeeperId = userData.id;
+      const result = await apiService.updateOrderStatus(orderId, newStatus, shopkeeperId);
       if (result && result.data) {
         setOrders(prev => prev.map(order =>
           order.orderId === orderId ? { ...order, status: newStatus } : order
         ));
+        toast.success(`Order #${orderId} status updated to ${newStatus}!`, {
+          position: 'top-right',
+          autoClose: 3000,
+        });
       }
     } catch (error) {
       console.error('Error updating order status:', error);
-      // Optionally show error banner
+      toast.error(error.message || 'Failed to update order status. Please try again.', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     }
   };
 
@@ -258,12 +344,16 @@ const ChefDashboard = () => {
       description: '',
       originalPrice: '',
       available: true,
-      image: null,
-      preparationTime: '',
-      tags: '',
+      images: [null, null, null],
+      sizes: {
+        S: { available: false, stock: 0 },
+        M: { available: false, stock: 0 },
+        L: { available: false, stock: 0 }
+      },
+      category: '',
       discountPercentage: ''
     });
-    setImagePreview(null);
+    setImagePreviews([null, null, null]);
   };
 
   const handleEditProfileChange = (e) => {
@@ -291,14 +381,25 @@ const ChefDashboard = () => {
       formData.append('username', editProfileData.username);
       formData.append('location', editProfileData.location);
       formData.append('phoneNumber', editProfileData.phoneNumber);
-      formData.append('coordinate', editProfileData.coordinate);
-      formData.append('description', editProfileData.description);
+      formData.append('coordinate', editProfileData.coordinate || '');
+      formData.append('description', editProfileData.description || 'Admin/Shopkeeper at A4 Handicraft');
       if (editProfileData.profilePicture) {
         formData.append('profilePicture', editProfileData.profilePicture);
       }
+      console.log('📦 Sending profile update for admin user:', userId);
+      if (editProfileData.profilePicture) {
+        console.log('📤 Uploading profile picture:', editProfileData.profilePicture.name, editProfileData.profilePicture.size);
+      }
+      
       const result = await apiService.updateUserProfile(userId, formData);
+      console.log('✅ Admin profile update response:', result);
+      
       if (result && result.data) {
+        // Force fetch the latest profile data
+        console.log('🔄 Fetching latest admin profile data...');
         const profile = await apiService.getUserProfile(userId);
+        console.log('📥 Latest admin profile:', profile);
+        
         if (profile) {
           const updatedUser = {
             ...user,
@@ -308,6 +409,7 @@ const ChefDashboard = () => {
             profilePicture: profile.profilePicture,
             description: profile.description,
           };
+          console.log('💾 Updating admin user in context and localStorage:', updatedUser);
           localStorage.setItem('user', JSON.stringify(updatedUser));
           setUser(updatedUser);
           setEditProfileData(prev => ({
@@ -323,25 +425,59 @@ const ChefDashboard = () => {
           }));
         }
         setShowEditProfile(false);
-        // Optionally show success banner
+        toast.success('Profile updated successfully!', {
+          position: 'top-right',
+          autoClose: 2000,
+        });
+        
+        // Reload the page to ensure images are refreshed
+        setTimeout(() => {
+          window.location.reload();
+        }, 1500);
       }
     } catch (error) {
-      console.error('Error updating profile:', error);
-      // Optionally show error banner
+      console.error('❌ Error updating admin profile:', error);
+      toast.error(error.message || 'Failed to update profile. Please try again.', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     } finally {
       setIsUpdatingProfile(false);
     }
   };
 
   const handleInputChange = (e) => {
-    const { name, value, type, checked, files } = e.target;
+    const { name, value, type, checked } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : type === 'file' ? files[0] : value
+      [name]: type === 'checkbox' ? checked : value
     }));
-    if (type === 'file' && files && files[0]) {
-      setImagePreview(URL.createObjectURL(files[0]));
+  };
+
+  const handleImageChange = (index, e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const newImages = [...formData.images];
+      newImages[index] = file;
+      setFormData(prev => ({ ...prev, images: newImages }));
+
+      const newPreviews = [...imagePreviews];
+      newPreviews[index] = URL.createObjectURL(file);
+      setImagePreviews(newPreviews);
     }
+  };
+
+  const handleSizeChange = (size, field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      sizes: {
+        ...prev.sizes,
+        [size]: {
+          ...prev.sizes[size],
+          [field]: field === 'available' ? value : parseInt(value) || 0
+        }
+      }
+    }));
   };
 
   const handleAddItem = async (e) => {
@@ -354,38 +490,81 @@ const ChefDashboard = () => {
     formDataToSend.append('description', formData.description);
     formDataToSend.append('originalPrice', formData.originalPrice);
     formDataToSend.append('available', formData.available.toString());
-    if (formData.preparationTime) formDataToSend.append('preparationTime', formData.preparationTime);
-    if (formData.tags) {
-      const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
-      formDataToSend.append('tags', tagsArray.join(','));
+    
+    // Append sizes as JSON
+    formDataToSend.append('sizes', JSON.stringify(formData.sizes));
+    
+    // Append category
+    if (formData.category) {
+      formDataToSend.append('category', formData.category);
     }
+    
     if (formData.discountPercentage) formDataToSend.append('discountPercentage', formData.discountPercentage);
-    if (formData.image) formDataToSend.append('image', formData.image);
+    
+    // Append all 3 images
+    formData.images.forEach((image, index) => {
+      if (image) {
+        formDataToSend.append(`image`, image);
+      }
+    });
+    
     formDataToSend.append('userId', userData.id);
     try {
-      const result = await apiService.addFood(formDataToSend);
-      setFoodItems(prev => [...prev, { ...result.data, rating: 4.8, orders: 0 }]);
+      const result = await apiService.addProduct(formDataToSend);
+      setProducts(prev => [...prev, { ...result.data, rating: 4.8, orders: 0 }]);
       resetForm();
       setShowAddForm(false);
+      toast.success('Product added successfully!', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     } catch (error) {
-      console.error('Error adding food item:', error);
-      // Optionally show error banner
+      console.error('Error adding product:', error);
+      toast.error(error.message || 'Failed to add product. Please try again.', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     }
   };
 
   const handleEditItem = (item) => {
     setEditingItem(item.id);
+    
+    // Parse sizes if it's a JSON string
+    let parsedSizes = {
+      S: { available: false, stock: 0 },
+      M: { available: false, stock: 0 },
+      L: { available: false, stock: 0 }
+    };
+    
+    if (item.sizes) {
+      try {
+        parsedSizes = typeof item.sizes === 'string' ? JSON.parse(item.sizes) : item.sizes;
+      } catch (error) {
+        console.error('Error parsing sizes:', error);
+      }
+    }
+    
     setFormData({
       name: item.name,
       description: item.description,
       originalPrice: item.originalPrice.toString(),
       available: item.available,
-      image: null,
-      preparationTime: item.preparationTime || '',
-      tags: item.tags ? item.tags.join(', ') : '',
+      images: [null, null, null],
+      sizes: parsedSizes,
+      category: item.category || '',
       discountPercentage: item.discountPercentage ? item.discountPercentage.toString() : ''
     });
-    setImagePreview(item.image);
+    
+    // Set existing images
+    const existingImages = item.imagePaths || [item.image];
+    const previews = [null, null, null];
+    existingImages.forEach((img, idx) => {
+      if (img && idx < 3) {
+        previews[idx] = imagePathService.getImageUrl(img);
+      }
+    });
+    setImagePreviews(previews);
   };
 
   const handleUpdateItem = async (e) => {
@@ -396,33 +575,58 @@ const ChefDashboard = () => {
     formDataToSend.append('description', formData.description);
     formDataToSend.append('originalPrice', formData.originalPrice);
     formDataToSend.append('available', formData.available.toString());
-    if (formData.preparationTime) formDataToSend.append('preparationTime', formData.preparationTime);
-    if (formData.tags) {
-      const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
-      formDataToSend.append('tags', tagsArray.join(','));
+    
+    // Append sizes as JSON
+    formDataToSend.append('sizes', JSON.stringify(formData.sizes));
+    
+    // Append category
+    if (formData.category) {
+      formDataToSend.append('category', formData.category);
     }
+    
     if (formData.discountPercentage) formDataToSend.append('discountPercentage', formData.discountPercentage);
-    if (formData.image) formDataToSend.append('image', formData.image);
+    
+    // Append all 3 images
+    formData.images.forEach((image, index) => {
+      if (image) {
+        formDataToSend.append(`image`, image);
+      }
+    });
+    
     try {
-      const result = await apiService.updateFood(editingItem, formDataToSend);
-      setFoodItems(prev => prev.map(item => item.id === editingItem ? { ...result.data, id: item.id } : item));
+      const result = await apiService.updateProduct(editingItem, formDataToSend);
+      setProducts(prev => prev.map(item => item.id === editingItem ? { ...result.data, id: item.id } : item));
       setEditingItem(null);
       resetForm();
+      toast.success('Product updated successfully!', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     } catch (error) {
-      console.error('Error updating food item:', error);
-      // Optionally show error banner
+      console.error('Error updating product:', error);
+      toast.error(error.message || 'Failed to update product. Please try again.', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     }
   };
 
   const handleDeleteItem = async (id) => {
-    const itemToDelete = foodItems.find(item => item.id === id);
+    const itemToDelete = products.find(item => item.id === id);
     if (window.confirm(`Are you sure you want to delete "${itemToDelete.name}"?`)) {
       try {
-        await apiService.deleteFood(id);
-        setFoodItems(prev => prev.filter(item => item.id !== id));
+        await apiService.deleteProduct(id);
+        setProducts(prev => prev.filter(item => item.id !== id));
+        toast.success(`"${itemToDelete.name}" deleted successfully!`, {
+          position: 'top-right',
+          autoClose: 3000,
+        });
       } catch (error) {
-        console.error('Error deleting food item:', error);
-        // Optionally show error banner
+        console.error('Error deleting product:', error);
+        toast.error(error.message || 'Failed to delete product. Please try again.', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
       }
     }
   };
@@ -460,7 +664,7 @@ const ChefDashboard = () => {
     }
 
     const formData = new FormData();
-    formData.append('chefId', user?.id || 'current-user');
+    formData.append('shopkeeperId', user?.id || 'current-user');
     formData.append('content', newFeed.content);
     const typeMapping = {
       text: 'TEXT',
@@ -484,7 +688,7 @@ const ChefDashboard = () => {
     try {
       const userData = JSON.parse(localStorage.getItem('user'));
       const token = userData.token || user?.token;
-      const response = await apiService.createFoodFeed(formData, token);
+      const response = await apiService.createProductFeed(formData, token);
       setFeeds((prev) => [response.data, ...prev]);
       setNewFeed({
         type: 'text',
@@ -494,8 +698,16 @@ const ChefDashboard = () => {
         recipe: { name: '', ingredients: '', instructions: '', cookingTime: '', serves: '', image: null },
       });
       setShowCreateFeed(false);
+      toast.success('Post created successfully!', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     } catch (error) {
       console.error('Error creating feed:', error);
+      toast.error(error.message || 'Failed to create post. Please try again.', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     }
   };
 
@@ -504,10 +716,116 @@ const ChefDashboard = () => {
       try {
         const userData = JSON.parse(localStorage.getItem('user'));
         const token = userData.token || user?.token;
-        await apiService.deleteFoodFeed(feedId, token);
+        await apiService.deleteProductFeed(feedId, token);
         setFeeds((prev) => prev.filter(feed => feed.id !== feedId));
+        toast.success('Post deleted successfully!', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
       } catch (error) {
         console.error('Error deleting feed:', error);
+        toast.error(error.message || 'Failed to delete post. Please try again.', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
+      }
+    }
+  };
+
+  const handleDeleteComment = async (commentId) => {
+    if (window.confirm('Are you sure you want to delete this comment?')) {
+      try {
+        await apiService.deleteComment(commentId, user.id, true);
+        setComments((prev) => prev.filter(comment => comment.id !== commentId));
+        toast.success('Comment deleted successfully!', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
+      } catch (error) {
+        console.error('Error deleting comment:', error);
+        toast.error(error.message || 'Failed to delete comment. Please try again.', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
+      }
+    }
+  };
+
+  const handleMarkMessageAsRead = async (messageId) => {
+    try {
+      await apiService.markContactMessageAsRead(messageId);
+      setContactMessages((prev) =>
+        prev.map(msg => msg.id === messageId ? { ...msg, isRead: true } : msg)
+      );
+      toast.success('Message marked as read');
+    } catch (error) {
+      console.error('Error marking message as read:', error);
+      toast.error('Failed to mark message as read');
+    }
+  };
+
+  const handleDeleteMessage = async (messageId) => {
+    if (window.confirm('Are you sure you want to delete this message?')) {
+      try {
+        await apiService.deleteContactMessage(messageId);
+        setContactMessages((prev) => prev.filter(msg => msg.id !== messageId));
+        toast.success('Message deleted successfully!');
+      } catch (error) {
+        console.error('Error deleting message:', error);
+        toast.error('Failed to delete message. Please try again.');
+      }
+    }
+  };
+
+  const handleEditUser = (userToEdit) => {
+    setEditingUser(userToEdit);
+    setEditUserData({
+      username: userToEdit.username || '',
+      email: userToEdit.email || '',
+      phone: userToEdit.phoneNumber || userToEdit.phone || '',
+      address: userToEdit.location || userToEdit.address || '',
+      role: userToEdit.role || 'USER'
+    });
+    setShowEditUserModal(true);
+  };
+
+  const handleUpdateUser = async (e) => {
+    e.preventDefault();
+    try {
+      await apiService.updateUserProfile(editingUser.id, editUserData);
+      // Refresh user list
+      const result = await apiService.getAllUsers();
+      const nonAdminUsers = (result.data || []).filter(u => u.role !== 'CHEF');
+      setUsers(nonAdminUsers);
+      setShowEditUserModal(false);
+      toast.success('User updated successfully!', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
+    } catch (error) {
+      console.error('Error updating user:', error);
+      toast.error(error.message || 'Failed to update user. Please try again.', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
+    }
+  };
+
+  const handleDeleteUser = async (userId, username) => {
+    if (window.confirm(`Are you sure you want to delete user "${username}"?`)) {
+      try {
+        await apiService.deleteUser(userId);
+        setUsers((prev) => prev.filter(u => u.id !== userId));
+        toast.success('User deleted successfully!', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
+      } catch (error) {
+        console.error('Error deleting user:', error);
+        toast.error(error.message || 'Failed to delete user. Please try again.', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
       }
     }
   };
@@ -517,7 +835,7 @@ const ChefDashboard = () => {
       const newStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
       const userData = JSON.parse(localStorage.getItem('user'));
       const token = userData.token || user?.token;
-      await apiService.updateFoodFeedStatus(feedId, newStatus, token);
+      await apiService.updateProductFeedStatus(feedId, newStatus, token);
       setFeeds((prev) => prev.map(feed => 
         feed.id === feedId ? { ...feed, status: newStatus } : feed
       ));
@@ -527,13 +845,13 @@ const ChefDashboard = () => {
   };
 
   const toggleAvailability = async (id) => {
-    const item = foodItems.find(item => item.id === id);
+    const item = products.find(item => item.id === id);
     const newAvailability = !item.available;
     const formDataToSend = new FormData();
     formDataToSend.append('available', newAvailability.toString());
     try {
-      const result = await apiService.updateFood(id, formDataToSend);
-      setFoodItems(prev => prev.map(item => item.id === id ? { ...result.data, id: item.id } : item));
+      const result = await apiService.updateProduct(id, formDataToSend);
+      setProducts(prev => prev.map(item => item.id === id ? { ...result.data, id: item.id } : item));
     } catch (error) {
       console.error('Error toggling availability:', error);
       // Optionally show error banner
@@ -542,16 +860,16 @@ const ChefDashboard = () => {
 
   // Calculate dashboard stats
   const dashboardStats = {
-    totalDishes: foodItems.length,
+    totalProducts: products.length,
     totalOrders: orders.length,
     revenue: orders
       .filter(order => order.status !== 'CANCELLED') // Exclude cancelled orders from revenue
       .reduce((sum, order) => sum + (order.amount || 0), 0),
-    avgRating: foodItems.length > 0 ? (foodItems.reduce((sum, item) => sum + item.rating, 0) / foodItems.length).toFixed(1) : '0.0'
+    avgRating: products.length > 0 ? (products.reduce((sum, item) => sum + item.rating, 0) / products.length).toFixed(1) : '0.0'
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-blue-50">
       {/* Enhanced Header */}
       <header className="bg-white backdrop-blur-lg border-b border-gray-200/50 sticky top-0 z-40 shadow-lg">
         <div className="max-w-7xl mx-auto px-6 py-4">
@@ -559,12 +877,12 @@ const ChefDashboard = () => {
             <div className="flex items-center space-x-4">
               <img 
                 src="/logo.png" 
-                alt="GharkoSwad Logo" 
+                alt="A4 Handicraft Logo" 
                 className="w-24 h-24 object-contain"
               />
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">
-                  Chef Dashboard
+                  Admin Dashboard
                 </h1>
                 <p className="text-sm text-gray-600">Welcome back, {user?.username}</p>
               </div>
@@ -576,7 +894,7 @@ const ChefDashboard = () => {
                 onClick={() => setShowProfileDropdown(!showProfileDropdown)}
                 className="flex items-center space-x-3 p-2 rounded-2xl hover:bg-gray-50 transition-all duration-200"
               >
-                <div className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center shadow-lg">
+                <div className="w-12 h-12 bg-gradient-to-br from-indigo-400 to-blue-500 rounded-2xl flex items-center justify-center shadow-lg">
                   {editProfileData.profilePicturePreview ? (
                     <img 
                       src={editProfileData.profilePicturePreview} 
@@ -590,16 +908,18 @@ const ChefDashboard = () => {
                   )}
                 </div>
                 <div className="hidden md:block text-left">
-                  <div className="text-sm font-semibold text-gray-900">{user?.username || 'Chef'}</div>
-                  <div className="text-xs text-gray-600 font-medium uppercase tracking-wide">{user?.role || 'Chef'}</div>
+                  <div className="text-sm font-semibold text-gray-900">{user?.username || 'Shopkeeper'}</div>
+                  <div className="text-xs text-gray-600 font-medium uppercase tracking-wide">
+                    {user?.role === 'CHEF' ? 'ADMIN' : (user?.role || 'ADMIN')}
+                  </div>
                 </div>
               </button>
 
               {showProfileDropdown && (
                 <div className="absolute right-0 top-16 w-80 bg-white rounded-3xl shadow-2xl border border-gray-100 z-50 overflow-hidden">
-                  <div className="bg-gradient-to-r from-emerald-50 to-teal-50 p-6 border-b border-gray-100">
+                  <div className="bg-gradient-to-r from-indigo-50 to-blue-50 p-6 border-b border-gray-100">
                     <div className="flex items-center space-x-4">
-                      <div className="w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center shadow-lg">
+                      <div className="w-16 h-16 bg-gradient-to-br from-indigo-400 to-blue-500 rounded-2xl flex items-center justify-center shadow-lg">
                         {editProfileData.profilePicturePreview ? (
                           <img 
                             src={editProfileData.profilePicturePreview} 
@@ -613,8 +933,8 @@ const ChefDashboard = () => {
                         )}
                       </div>
                       <div className="flex-1">
-                        <h3 className="text-lg font-bold text-gray-900">{user?.username || 'Chef'}</h3>
-                        <p className="text-sm text-emerald-600 font-medium uppercase tracking-wide">{user?.role || 'Chef'}</p>
+                        <h3 className="text-lg font-bold text-gray-900">{user?.username || 'Shopkeeper'}</h3>
+                        <p className="text-sm text-indigo-600 font-medium uppercase tracking-wide">{user?.role || 'Shopkeeper'}</p>
                         <p className="text-xs text-gray-600 mt-1">{user?.email}</p>
                       </div>
                     </div>
@@ -664,19 +984,22 @@ const ChefDashboard = () => {
       {/* Enhanced Main Content */}
       <main className="max-w-7xl mx-auto px-6 py-8">
         {/* Enhanced Tab Navigation */}
-        <div className="flex flex-wrap gap-2 mb-8 p-2 bg-white/80 backdrop-blur-sm rounded-2xl border border-green-200/50 shadow-lg">
+        <div className="flex flex-wrap gap-2 mb-8 p-2 bg-white/80 backdrop-blur-sm rounded-2xl border border-blue-200/50 shadow-lg">
           {[
             { id: 'overview', label: 'Overview', icon: TrendingUp },
-            { id: 'menu', label: 'Menu', icon: ChefHat },
+            { id: 'products', label: 'Products', icon: Store },
             { id: 'orders', label: 'Orders', icon: Package },
-            { id: 'feeds', label: 'Feeds', icon: MessageCircle }
+            { id: 'feeds', label: 'Offers', icon: MessageCircle },
+            { id: 'users', label: 'User Management', icon: User },
+            { id: 'comments', label: 'Comments', icon: MessageCircle },
+            { id: 'messages', label: 'Message Box', icon: Mail }
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setActiveTab(id)}
               className={`flex items-center space-x-2 px-6 py-3 rounded-xl font-semibold transition-all duration-300 ${
                 activeTab === id
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-lg transform scale-105'
+                  ? 'bg-gradient-to-r from-indigo-500 to-blue-600 text-white shadow-lg transform scale-105'
                   : 'text-gray-600 hover:text-gray-900 hover:bg-white/80'
               }`}
             >
@@ -691,49 +1014,49 @@ const ChefDashboard = () => {
           <div className="space-y-8">
             {/* Stats Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <Card className="p-6 bg-gradient-to-br from-green-50 to-emerald-100 border-green-200 shadow-lg hover:shadow-xl transition-shadow duration-300" hover>
+              <Card className="p-6 bg-gradient-to-br from-blue-50 to-indigo-100 border-blue-200 shadow-lg hover:shadow-xl transition-shadow duration-300" hover>
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-green-600 text-sm font-semibold uppercase tracking-wide">Total Dishes</p>
-                    <p className="text-3xl font-bold text-green-900 mt-2">{dashboardStats.totalDishes}</p>
+                    <p className="text-blue-600 text-sm font-semibold uppercase tracking-wide">Total Products</p>
+                    <p className="text-3xl font-bold text-blue-900 mt-2">{dashboardStats.totalProducts}</p>
                   </div>
-                  <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg">
-                    <ChefHat className="w-7 h-7 text-white" />
+                  <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
+                    <Store className="w-7 h-7 text-white" />
                   </div>
                 </div>
               </Card>
 
-              <Card className="p-6 bg-gradient-to-br from-emerald-50 to-teal-100 border-emerald-200 shadow-lg hover:shadow-xl transition-shadow duration-300" hover>
+              <Card className="p-6 bg-gradient-to-br from-indigo-50 to-blue-100 border-indigo-200 shadow-lg hover:shadow-xl transition-shadow duration-300" hover>
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-emerald-600 text-sm font-semibold uppercase tracking-wide">Total Orders</p>
-                    <p className="text-3xl font-bold text-emerald-900 mt-2">{dashboardStats.totalOrders}</p>
+                    <p className="text-indigo-600 text-sm font-semibold uppercase tracking-wide">Total Orders</p>
+                    <p className="text-3xl font-bold text-indigo-900 mt-2">{dashboardStats.totalOrders}</p>
                   </div>
-                  <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl flex items-center justify-center shadow-lg">
+                  <div className="w-14 h-14 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg">
                     <Package className="w-7 h-7 text-white" />
                   </div>
                 </div>
               </Card>
 
-              <Card className="p-6 bg-gradient-to-br from-teal-50 to-cyan-100 border-teal-200 shadow-lg hover:shadow-xl transition-shadow duration-300" hover>
+              <Card className="p-6 bg-gradient-to-br from-indigo-50 to-indigo-100 border-blue-200 shadow-lg hover:shadow-xl transition-shadow duration-300" hover>
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-teal-600 text-sm font-semibold uppercase tracking-wide">Revenue</p>
-                    <p className="text-3xl font-bold text-teal-900 mt-2">NRs.{dashboardStats.revenue.toFixed(0)}</p>
+                    <p className="text-blue-600 text-sm font-semibold uppercase tracking-wide">Revenue</p>
+                    <p className="text-3xl font-bold text-blue-900 mt-2">NRs.{dashboardStats.revenue.toFixed(0)}</p>
                   </div>
-                  <div className="w-14 h-14 bg-gradient-to-br from-teal-500 to-cyan-600 rounded-2xl flex items-center justify-center shadow-lg">
+                  <div className="w-14 h-14 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
                     <DollarSign className="w-7 h-7 text-white" />
                   </div>
                 </div>
               </Card>
 
-              <Card className="p-6 bg-gradient-to-br from-cyan-50 to-blue-100 border-cyan-200 shadow-lg hover:shadow-xl transition-shadow duration-300" hover>
+              <Card className="p-6 bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 shadow-lg hover:shadow-xl transition-shadow duration-300" hover>
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-cyan-600 text-sm font-semibold uppercase tracking-wide">Avg Rating</p>
-                    <p className="text-3xl font-bold text-cyan-900 mt-2">{dashboardStats.avgRating}</p>
+                    <p className="text-blue-600 text-sm font-semibold uppercase tracking-wide">Avg Rating</p>
+                    <p className="text-3xl font-bold text-blue-900 mt-2">{dashboardStats.avgRating}</p>
                   </div>
-                  <div className="w-14 h-14 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg">
+                  <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg">
                     <Star className="w-7 h-7 text-white" />
                   </div>
                 </div>
@@ -743,9 +1066,9 @@ const ChefDashboard = () => {
             {/* Recent Activity */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               <Card className="p-6">
-                <h3 className="text-xl font-bold text-gray-900 mb-6">Popular Dishes</h3>
+                <h3 className="text-xl font-bold text-gray-900 mb-6">Popular Products</h3>
                 <div className="space-y-4">
-                  {foodItems.slice(0, 3).map((item, index) => (
+                  {products.slice(0, 3).map((item, index) => (
                     <div key={item.id} className="flex items-center space-x-4 p-3 rounded-xl bg-gray-50">
                       <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
                         <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
@@ -797,22 +1120,22 @@ const ChefDashboard = () => {
           </div>
         )}
 
-        {/* Menu Tab */}
-        {activeTab === 'menu' && (
+        {/* Products Tab */}
+        {activeTab === 'products' && (
             <div className="space-y-8">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Menu Management</h2>
-                    <p className="text-gray-600 mt-1">Manage your dishes and their availability</p>
+                    <h2 className="text-2xl font-bold text-gray-900">Product Management</h2>
+                    <p className="text-gray-600 mt-1">Manage your products and their availability</p>
                 </div>
-                <Button onClick={() => setShowAddForm(true)} className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white shadow-lg transform hover:scale-105 transition-all duration-300">
+                <Button onClick={() => setShowAddForm(true)} className="bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white shadow-lg transform hover:scale-105 transition-all duration-300">
                     <Plus className="w-5 h-5 mr-2" />
-                    Add New Dish
+                    Add New Product
                 </Button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {foodItems.map((item) => (
+                {products.map((item) => (
                     <Card key={item.id} className="overflow-hidden group" hover>
                     <div className="relative">
                         <img 
@@ -897,7 +1220,7 @@ const ChefDashboard = () => {
                         <Button 
                             size="sm" 
                             onClick={() => toggleAvailability(item.id)}
-                            className={`${item.available ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'} text-white border-0 font-medium`}
+                            className={`${item.available ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} text-white border-0 font-medium`}
                         >
                             {item.available ? 'Disable' : 'Enable'}
                         </Button>
@@ -908,16 +1231,16 @@ const ChefDashboard = () => {
                 ))}
                 </div>
 
-                {foodItems.length === 0 && (
+                {products.length === 0 && (
                 <Card className="p-12 text-center">
-                    <div className="w-20 h-20 bg-gradient-to-br from-emerald-100 to-teal-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                    <ChefHat className="w-10 h-10 text-emerald-600" />
+                    <div className="w-20 h-20 bg-gradient-to-br from-indigo-100 to-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <Store className="w-10 h-10 text-indigo-600" />
                     </div>
-                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No dishes yet</h3>
-                    <p className="text-gray-600 mb-6">Start building your menu by adding your first dish!</p>
+                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No products yet</h3>
+                    <p className="text-gray-600 mb-6">Start building your collection by adding your first product!</p>
                     <Button onClick={() => setShowAddForm(true)}>
                     <Plus className="w-5 h-5 mr-2" />
-                    Add Your First Dish
+                    Add Your First Product
                     </Button>
                 </Card>
                 )}
@@ -940,7 +1263,7 @@ const ChefDashboard = () => {
                     onClick={() => setOrderStatusFilter(status)}
                     className={`px-6 py-3 rounded-xl font-semibold transition-all duration-300 ${
                       orderStatusFilter === status
-                        ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-lg transform scale-105'
+                        ? 'bg-gradient-to-r from-indigo-500 to-blue-600 text-white shadow-lg transform scale-105'
                         : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     }`}
                   >
@@ -957,7 +1280,7 @@ const ChefDashboard = () => {
                     <div className="bg-gradient-to-r from-gray-50 to-white px-6 py-4 border-b border-gray-100">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-4">
-                          <div className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-2xl flex items-center justify-center">
+                          <div className="w-12 h-12 bg-gradient-to-br from-indigo-400 to-blue-500 rounded-2xl flex items-center justify-center">
                             <Package className="w-6 h-6 text-white" />
                           </div>
                           <div>
@@ -1022,7 +1345,7 @@ const ChefDashboard = () => {
                             Payment Details
                           </h4>
                           <div className="space-y-2 text-sm">
-                            <div className="text-2xl font-bold text-emerald-600">
+                            <div className="text-2xl font-bold text-indigo-600">
                               NRs.{order.amount ? order.amount.toFixed(2) : '0.00'}
                             </div>
                             <div className="text-gray-600">{order.paymentMethod || 'N/A'}</div>
@@ -1037,40 +1360,45 @@ const ChefDashboard = () => {
                        {order.orderItems && order.orderItems.length > 0 && (
                          <div className="mt-6">
                            <h4 className="font-semibold text-gray-900 mb-4 flex items-center">
-                             <ChefHat className="w-4 h-4 mr-2" />
+                             <Store className="w-4 h-4 mr-2" />
                              Order Items ({order.orderItems.length})
                            </h4>
                            <div className="space-y-3">
-                             {order.orderItems.map((item) => (
+                             {order.orderItems.map((item) => {
+                               const product = item.product || item.foodItem || {};
+                               const imagePath = product.imagePaths?.[0] || product.imagePath || '';
+                               return (
                                <div key={item.orderItemId} className="flex items-center space-x-4 p-3 bg-gray-50 rounded-xl">
                                  <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0">
                                    <img 
-                                     src={imagePathService.getImageUrl(item.foodItem.imagePath)} 
-                                     alt={item.foodItem.name}
+                                     src={imagePath ? imagePathService.getImageUrl(imagePath) : 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'} 
+                                     alt={product.name || 'Product'}
                                      className="w-full h-full object-cover"
+                                     onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'; }}
                                    />
                                  </div>
                                  <div className="flex-1">
-                                   <h5 className="font-semibold text-gray-900">{item.foodItem.name}</h5>
-                                   <p className="text-sm text-gray-600 line-clamp-1">{item.foodItem.description}</p>
+                                   <h5 className="font-semibold text-gray-900">{product.name || 'Product'}</h5>
+                                   <p className="text-sm text-gray-600 line-clamp-1">{product.description || 'No description'}</p>
                                    <div className="flex items-center space-x-2 mt-1">
-                                     <span className="text-sm text-gray-500">NRs.{item.foodItem.price}</span>
-                                     {item.foodItem.preparationTime && (
+                                     <span className="text-sm text-gray-500">NRs.{product.price || 0}</span>
+                                     {product.preparationTime && (
                                        <>
                                          <span className="text-gray-400">•</span>
-                                         <span className="text-sm text-gray-500">{item.foodItem.preparationTime}</span>
+                                         <span className="text-sm text-gray-500">{product.preparationTime}</span>
                                        </>
                                      )}
                                    </div>
                                  </div>
                                  <div className="text-right">
-                                   <div className="text-lg font-bold text-gray-900">x{item.quantity}</div>
+                                   <div className="text-lg font-bold text-gray-900">x{item.quantity || 1}</div>
                                    <div className="text-sm text-gray-600">
-                                     NRs.{(item.foodItem.price * item.quantity).toFixed(2)}
+                                     NRs.{((product.price || 0) * (item.quantity || 1)).toFixed(2)}
                                    </div>
                                  </div>
                                </div>
-                             ))}
+                             );
+                             })}
                            </div>
                          </div>
                        )}
@@ -1132,7 +1460,7 @@ const ChefDashboard = () => {
           <div className="space-y-8">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">Your Food Feeds</h2>
+                <h2 className="text-2xl font-bold text-gray-900">Your Product Feeds</h2>
                 <p className="text-gray-600 mt-1">Share your culinary creations and recipes with your followers!</p>
               </div>
               <Button onClick={() => setShowCreateFeed(true)} className="shadow-lg">
@@ -1186,7 +1514,7 @@ const ChefDashboard = () => {
                         />
                       ) : (
                         <div className="w-full h-56 bg-gradient-to-br from-orange-100 to-yellow-200 flex items-center justify-center">
-                          <ChefHat className="w-12 h-12 text-orange-500" />
+                          <Store className="w-12 h-12 text-orange-500" />
                         </div>
                       )
                     )}
@@ -1283,14 +1611,27 @@ const ChefDashboard = () => {
                 />
               </div>
 
-              <Input 
-                label="Location" 
-                name="location" 
-                value={editProfileData.location} 
-                onChange={handleEditProfileChange} 
-                readOnly 
-                icon={<MapPin className="w-4 h-4 text-gray-400" />}
-              />
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Location</label>
+                <div className="flex space-x-2">
+                  <Input 
+                    name="location" 
+                    value={editProfileData.location} 
+                    onChange={handleEditProfileChange} 
+                    placeholder="Enter your location manually"
+                    icon={<MapPin className="w-4 h-4 text-gray-400" />}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={fetchLiveLocation}
+                    className="whitespace-nowrap"
+                    title="Get my current coordinates"
+                  >
+                    <MapPin className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
 
               <Input 
                 label="Phone Number" 
@@ -1301,6 +1642,15 @@ const ChefDashboard = () => {
                 icon={<Phone className="w-4 h-4 text-gray-400" />}
               />
 
+              <Input 
+                label="Coordinate (Optional)" 
+                name="coordinate" 
+                value={editProfileData.coordinate} 
+                onChange={handleEditProfileChange} 
+                placeholder="e.g., 27.7172,85.3240"
+                icon={<MapPin className="w-4 h-4 text-gray-400" />}
+              />
+
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">Profile Picture</label>
                 <div className="flex items-center space-x-4">
@@ -1309,7 +1659,7 @@ const ChefDashboard = () => {
                     name="profilePicture" 
                     accept="image/*" 
                     onChange={handleEditProfileChange}
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
                   />
                   {editProfileData.profilePicturePreview && (
                     <img 
@@ -1328,7 +1678,7 @@ const ChefDashboard = () => {
                   value={editProfileData.description}
                   onChange={handleEditProfileChange}
                   rows={4}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-200 resize-none"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200 resize-none"
                   placeholder="Tell customers about yourself and your cooking style..."
                 />
               </div>
@@ -1336,7 +1686,7 @@ const ChefDashboard = () => {
               <div className="flex flex-col sm:flex-row gap-4 pt-6">
                 <Button 
                   type="submit" 
-                  loading={isUpdatingProfile}
+                  disabled={isUpdatingProfile}
                   className="flex-1"
                 >
                   {isUpdatingProfile ? 'Saving Changes...' : 'Save Changes'}
@@ -1354,23 +1704,23 @@ const ChefDashboard = () => {
           </Modal>
         )}
 
-        {/* Enhanced Add/Edit Food Item Modal */}
+        {/* Enhanced Add/Edit Product Modal */}
         {(showAddForm || editingItem) && (
           <Modal 
             isOpen={showAddForm || !!editingItem} 
             onClose={editingItem ? handleCancelEdit : handleCancelAdd} 
-            title={editingItem ? 'Edit Dish' : 'Add New Dish'}
+            title={editingItem ? 'Edit Product' : 'Add New Product'}
             size="lg"
           >
             <form onSubmit={editingItem ? handleUpdateItem : handleAddItem} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <Input 
-                  label="Dish Name" 
+                  label="Product Name" 
                   name="name" 
                   value={formData.name} 
                   onChange={handleInputChange} 
                   required 
-                  placeholder="e.g., Truffle Pasta"
+                  placeholder="Enter product name"
                 />
                 <Input 
                   label="Price (NRs.)" 
@@ -1390,21 +1740,13 @@ const ChefDashboard = () => {
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                   rows={3}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-200 resize-none"
-                  placeholder="Describe your dish..."
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200 resize-none"
+                  placeholder="Describe your product..."
                   required
                 />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Input 
-                  label="Preparation Time" 
-                  name="preparationTime" 
-                  value={formData.preparationTime} 
-                  onChange={handleInputChange} 
-                  placeholder="e.g., 25 min"
-                  icon={<Clock className="w-4 h-4 text-gray-400" />}
-                />
                 <Input 
                   label="Discount (%)" 
                   name="discountPercentage" 
@@ -1417,34 +1759,84 @@ const ChefDashboard = () => {
                 />
               </div>
 
-              <Input 
-                label="Tags" 
-                name="tags" 
-                value={formData.tags} 
-                onChange={handleInputChange} 
-                placeholder="e.g., Italian, Pasta, Vegetarian (comma separated)"
-              />
-
+              {/* Size Selection with Stock */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Dish Image</label>
-                <div className="space-y-4">
-                  <input 
-                    type="file" 
-                    name="image" 
-                    accept="image/*" 
-                    onChange={handleInputChange}
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
-                  />
-                  {imagePreview && (
-                    <div className="relative inline-block">
-                      <img 
-                        src={imagePreview} 
-                        alt="Preview" 
-                        className="w-32 h-32 object-cover rounded-xl border-2 border-gray-200" 
-                      />
+                <label className="block text-sm font-semibold text-gray-700 mb-3">Available Sizes</label>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {['S', 'M', 'L'].map(size => (
+                    <div key={size} className="border border-gray-200 rounded-xl p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <label className="flex items-center space-x-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={formData.sizes[size].available}
+                            onChange={(e) => handleSizeChange(size, 'available', e.target.checked)}
+                            className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                          />
+                          <span className="text-lg font-bold text-gray-900">{size}</span>
+                        </label>
+                      </div>
+                      {formData.sizes[size].available && (
+                        <Input
+                          label="Stock"
+                          type="number"
+                          value={formData.sizes[size].stock}
+                          onChange={(e) => handleSizeChange(size, 'stock', e.target.value)}
+                          placeholder="0"
+                          min="0"
+                        />
+                      )}
                     </div>
-                  )}
+                  ))}
                 </div>
+              </div>
+
+              {/* Category Dropdown */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Category <span className="text-red-500">*</span>
+                </label>
+                <select
+                  name="category"
+                  value={formData.category || ''}
+                  onChange={handleInputChange}
+                  required
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                >
+                  <option value="">Select Category</option>
+                  <option value="silk">Silk</option>
+                  <option value="hemp">Hemp</option>
+                  <option value="cotton">Cotton</option>
+                  <option value="mixed">Mixed Materials</option>
+                </select>
+              </div>
+
+              {/* Multiple Image Upload */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-3">Product Images (Up to 3)</label>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {[0, 1, 2].map(index => (
+                    <div key={index} className="space-y-2">
+                      <label className="block text-xs font-medium text-gray-600">Image {index + 1}</label>
+                      <input 
+                        type="file" 
+                        accept="image/*" 
+                        onChange={(e) => handleImageChange(index, e)}
+                        className="block w-full text-sm text-gray-500 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                      />
+                      {imagePreviews[index] && (
+                        <div className="relative">
+                          <img 
+                            src={imagePreviews[index]} 
+                            alt={`Preview ${index + 1}`} 
+                            className="w-full h-32 object-cover rounded-lg border-2 border-gray-200" 
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-500 mt-2">Upload images showing different colors or angles of the product</p>
               </div>
 
               <div className="flex items-center space-x-3">
@@ -1454,7 +1846,7 @@ const ChefDashboard = () => {
                   name="available"
                   checked={formData.available}
                   onChange={handleInputChange}
-                  className="w-4 h-4 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500"
+                  className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
                 />
                 <label htmlFor="available" className="text-sm font-medium text-gray-900">
                   Available for orders
@@ -1463,7 +1855,7 @@ const ChefDashboard = () => {
 
               <div className="flex flex-col sm:flex-row gap-4 pt-6">
                 <Button type="submit" className="flex-1">
-                  {editingItem ? 'Update Dish' : 'Add Dish'}
+                  {editingItem ? 'Update Product' : 'Add Product'}
                 </Button>
                 <Button 
                   type="button" 
@@ -1483,7 +1875,7 @@ const ChefDashboard = () => {
           <Modal 
             isOpen={showCreateFeed} 
             onClose={() => setShowCreateFeed(false)} 
-            title="Create New Food Feed"
+            title="Create New Product Feed"
             size="lg"
           >
             <form onSubmit={handleCreateFeed} className="space-y-6">
@@ -1492,7 +1884,7 @@ const ChefDashboard = () => {
                 <select
                   value={newFeed.type}
                   onChange={(e) => setNewFeed(prev => ({ ...prev, type: e.target.value }))}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                 >
                   <option value="text">Text Post</option>
                   <option value="image">Image Post</option>
@@ -1507,8 +1899,8 @@ const ChefDashboard = () => {
                   value={newFeed.content}
                   onChange={(e) => setNewFeed(prev => ({ ...prev, content: e.target.value }))}
                   rows={4}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-200 resize-none"
-                  placeholder="Share your culinary story, tips, or recipe..."
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-200 resize-none"
+                  placeholder="Share details about your offer or promotion..."
                   required
                 />
                 <div className="flex justify-between items-center mt-2">
@@ -1528,7 +1920,7 @@ const ChefDashboard = () => {
                   <label className="block text-sm font-semibold text-gray-700">
                     {newFeed.type === 'image' ? 'Upload Image' : 'Upload Video'} <span className="text-red-500">*</span>
                   </label>
-                  <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-emerald-400 transition-colors duration-200">
+                  <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors duration-200">
                     <input 
                       type="file" 
                       accept={newFeed.type === 'image' ? 'image/*' : 'video/*'}
@@ -1554,7 +1946,7 @@ const ChefDashboard = () => {
                         <Video className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                       )}
                       <div className="text-gray-600">
-                        <span className="font-medium text-emerald-600 hover:text-emerald-500">
+                        <span className="font-medium text-indigo-600 hover:text-indigo-500">
                           Click to upload
                         </span>{' '}
                         or drag and drop
@@ -1596,7 +1988,7 @@ const ChefDashboard = () => {
               {newFeed.type === 'recipe' && (
                 <div className="space-y-4 p-4 bg-gray-50 rounded-xl">
                   <h4 className="font-semibold text-gray-900 flex items-center">
-                    <ChefHat className="w-5 h-5 mr-2 text-emerald-600" />
+                    <Store className="w-5 h-5 mr-2 text-indigo-600" />
                     Recipe Details
                   </h4>
                   
@@ -1608,7 +2000,7 @@ const ChefDashboard = () => {
                       onChange={(e) => setNewFeed(prev => ({ ...prev, recipe: { ...prev.recipe, name: e.target.value } }))} 
                       maxLength={100}
                       required 
-                      placeholder="e.g., Classic Italian Pizza"
+                      placeholder="Enter recipe name"
                     />
                     <Input 
                       label="Cooking Time" 
@@ -1616,7 +2008,7 @@ const ChefDashboard = () => {
                       value={newFeed.recipe.cookingTime} 
                       onChange={(e) => setNewFeed(prev => ({ ...prev, recipe: { ...prev.recipe, cookingTime: e.target.value } }))} 
                       required 
-                      placeholder="e.g., 30 minutes"
+                      placeholder="Enter time required"
                     />
                   </div>
 
@@ -1627,14 +2019,14 @@ const ChefDashboard = () => {
                       value={newFeed.recipe.serves} 
                       onChange={(e) => setNewFeed(prev => ({ ...prev, recipe: { ...prev.recipe, serves: e.target.value } }))} 
                       required 
-                      placeholder="e.g., 4 people"
+                      placeholder="Enter serving size"
                     />
                     <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-2">Difficulty Level</label>
                       <select
                         value={newFeed.recipe.difficulty || 'Medium'}
                         onChange={(e) => setNewFeed(prev => ({ ...prev, recipe: { ...prev.recipe, difficulty: e.target.value } }))}
-                        className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                        className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                       >
                         <option value="Easy">Easy</option>
                         <option value="Medium">Medium</option>
@@ -1650,8 +2042,8 @@ const ChefDashboard = () => {
                       onChange={(e) => setNewFeed(prev => ({ ...prev, recipe: { ...prev.recipe, ingredients: e.target.value } }))}
                       rows={3}
                       maxLength={500}
-                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent resize-none"
-                      placeholder="List all ingredients with quantities..."
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none"
+                      placeholder="List all ingredients..."
                       required
                     />
                     <div className="flex justify-between items-center mt-2">
@@ -1673,8 +2065,8 @@ const ChefDashboard = () => {
                       onChange={(e) => setNewFeed(prev => ({ ...prev, recipe: { ...prev.recipe, instructions: e.target.value } }))}
                       rows={4}
                       maxLength={1000}
-                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent resize-none"
-                      placeholder="Write step-by-step cooking instructions..."
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none"
+                      placeholder="Write step-by-step instructions..."
                       required
                     />
                     <div className="flex justify-between items-center mt-2">
@@ -1692,7 +2084,7 @@ const ChefDashboard = () => {
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">Recipe Image</label>
                     <div className="space-y-3">
-                      <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-emerald-400 transition-colors duration-200">
+                      <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors duration-200">
                         <input 
                           type="file" 
                           accept="image/*"
@@ -1717,7 +2109,7 @@ const ChefDashboard = () => {
                         <label htmlFor="recipe-image-upload" className="cursor-pointer">
                           <Image className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                           <div className="text-gray-600">
-                            <span className="font-medium text-emerald-600 hover:text-emerald-500">
+                            <span className="font-medium text-indigo-600 hover:text-indigo-500">
                               Click to upload recipe image
                             </span>{' '}
                             or drag and drop
@@ -1753,7 +2145,7 @@ const ChefDashboard = () => {
               <div className="flex flex-col sm:flex-row gap-4 pt-6">
                 <Button 
                   type="submit" 
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                  className="flex-1 bg-indigo-600 hover:bg-indigo-700"
                   disabled={!newFeed.content.trim() || (newFeed.type === 'recipe' && (!newFeed.recipe.name || !newFeed.recipe.ingredients || !newFeed.recipe.instructions))}
                 >
                   <Plus className="w-4 h-4 mr-2" />
@@ -1771,9 +2163,360 @@ const ChefDashboard = () => {
             </form>
           </Modal>
         )}
+
+        {/* User Management Tab */}
+        {activeTab === 'users' && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">User Management</h2>
+                <p className="text-gray-600 mt-1">Manage all registered users</p>
+              </div>
+            </div>
+
+            {loadingUsers ? (
+              <div className="text-center py-12">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                <p className="text-gray-600 mt-4">Loading users...</p>
+              </div>
+            ) : users.length === 0 ? (
+              <Card className="p-12 text-center">
+                <User className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                <p className="text-gray-600">No users found</p>
+              </Card>
+            ) : (
+              <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {users.map((userItem) => (
+                        <tr key={userItem.id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="flex items-center">
+                              <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-full flex items-center justify-center overflow-hidden">
+                                {userItem.profilePicture ? (
+                                  <img 
+                                    src={imagePathService.getImageUrl(userItem.profilePicture)} 
+                                    alt={userItem.username}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => {
+                                      e.target.style.display = 'none';
+                                      e.target.nextSibling.style.display = 'flex';
+                                    }}
+                                  />
+                                ) : null}
+                                <span className={`text-white font-semibold ${userItem.profilePicture ? 'hidden' : ''}`}>
+                                  {userItem.username?.charAt(0).toUpperCase()}
+                                </span>
+                              </div>
+                              <div className="ml-4">
+                                <div className="text-sm font-medium text-gray-900">{userItem.username}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm text-gray-900">{userItem.email}</div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm text-gray-900">
+                              {userItem.phoneNumber || userItem.phone || 'N/A'}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <Badge variant={userItem.role === 'DELIVERY' ? 'warning' : 'secondary'}>
+                              {userItem.role}
+                            </Badge>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm text-gray-900">
+                              {userItem.location || userItem.address || 'N/A'}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="flex items-center space-x-3">
+                              <button
+                                onClick={() => handleEditUser(userItem)}
+                                className="text-blue-600 hover:text-blue-800 transition-colors p-1 hover:bg-blue-50 rounded"
+                                title="Edit user"
+                              >
+                                <Edit className="w-5 h-5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteUser(userItem.id, userItem.username)}
+                                className="text-red-600 hover:text-red-800 transition-colors p-1 hover:bg-red-50 rounded"
+                                title="Delete user"
+                              >
+                                <Trash2 className="w-5 h-5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Edit User Modal */}
+        {showEditUserModal && (
+          <Modal
+            isOpen={showEditUserModal}
+            onClose={() => setShowEditUserModal(false)}
+            title="Edit User"
+          >
+            <form onSubmit={handleUpdateUser} className="space-y-4">
+              <Input
+                label="Username"
+                value={editUserData.username}
+                onChange={(e) => setEditUserData({ ...editUserData, username: e.target.value })}
+                required
+              />
+              <Input
+                label="Email"
+                type="email"
+                value={editUserData.email}
+                onChange={(e) => setEditUserData({ ...editUserData, email: e.target.value })}
+                required
+              />
+              <Input
+                label="Phone"
+                value={editUserData.phone}
+                onChange={(e) => setEditUserData({ ...editUserData, phone: e.target.value })}
+              />
+              <Input
+                label="Location"
+                value={editUserData.address}
+                onChange={(e) => setEditUserData({ ...editUserData, address: e.target.value })}
+              />
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Role</label>
+                <select
+                  value={editUserData.role}
+                  onChange={(e) => setEditUserData({ ...editUserData, role: e.target.value })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                >
+                  <option value="USER">User</option>
+                  <option value="DELIVERY">Delivery</option>
+                </select>
+              </div>
+              <div className="flex space-x-3 pt-4">
+                <Button type="submit" className="flex-1">
+                  Update User
+                </Button>
+                <Button 
+                  type="button" 
+                  variant="secondary"
+                  onClick={() => setShowEditUserModal(false)}
+                  className="flex-1"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </Modal>
+        )}
+
+        {/* Comments Tab */}
+        {activeTab === 'comments' && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">Comments & Reviews</h2>
+                <p className="text-gray-600 mt-1">Manage user comments and feedback</p>
+              </div>
+            </div>
+
+            {loadingComments ? (
+              <div className="text-center py-12">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                <p className="text-gray-600 mt-4">Loading comments...</p>
+              </div>
+            ) : comments.length === 0 ? (
+              <Card className="p-12 text-center">
+                <MessageCircle className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                <p className="text-gray-600">No comments yet</p>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 gap-4">
+                {comments.map((comment) => (
+                  <Card key={comment.id} className="p-6">
+                    <div className="flex items-start space-x-4">
+                      <div className="w-12 h-12 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
+                        {comment.userProfilePicture ? (
+                          <img 
+                            src={imagePathService.getImageUrl(comment.userProfilePicture)} 
+                            alt={comment.username} 
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.target.style.display = 'none';
+                              e.target.nextSibling.style.display = 'flex';
+                            }}
+                          />
+                        ) : null}
+                        <span className={`text-white font-semibold ${comment.userProfilePicture ? 'hidden' : ''}`}>
+                          {comment.username?.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="mb-2">
+                          <p className="text-sm font-semibold text-gray-900">{comment.username}</p>
+                          <p className="text-xs text-gray-500">
+                            on {comment.productName} • {new Date(comment.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <p className="text-gray-700 mb-3">{comment.content}</p>
+                        <div className="flex items-center space-x-4">
+                          <button className="flex items-center space-x-1 text-gray-500 hover:text-blue-600 transition-colors">
+                            <ThumbsUp className="w-6 h-6" />
+                            <span className="text-sm font-medium">{comment.likeCount || 0}</span>
+                          </button>
+                          {comment.replies?.length > 0 && (
+                            <span className="flex items-center text-gray-500">
+                              <MessageCircle className="w-5 h-5 mr-1" />
+                              <span className="text-sm">{comment.replies.length}</span>
+                            </span>
+                          )}
+                          <button
+                            onClick={() => handleDeleteComment(comment.id)}
+                            className="flex items-center space-x-1 text-gray-500 hover:text-red-600 transition-colors ml-auto"
+                          >
+                            <Trash2 className="w-6 h-6" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Message Box Tab */}
+        {activeTab === 'messages' && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">Message Box</h2>
+                <p className="text-gray-600 mt-1">View and manage contact form submissions</p>
+              </div>
+            </div>
+
+            {loadingMessages ? (
+              <div className="text-center py-12">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                <p className="text-gray-600 mt-4">Loading messages...</p>
+              </div>
+            ) : contactMessages.length === 0 ? (
+              <Card className="p-12 text-center">
+                <Mail className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                <p className="text-gray-600">No contact messages yet</p>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {contactMessages.map((message) => (
+                  <Card key={message.id} className={`p-6 hover:shadow-xl transition-all duration-300 ${!message.isRead ? 'border-2 border-blue-400 bg-blue-50/30' : ''}`}>
+                    <div className="flex items-start space-x-4 mb-4">
+                      <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
+                        {message.userProfilePicture ? (
+                          <img 
+                            src={imagePathService.getImageUrl(message.userProfilePicture)} 
+                            alt={message.name} 
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.target.style.display = 'none';
+                              e.target.nextSibling.style.display = 'flex';
+                            }}
+                          />
+                        ) : null}
+                        <span className={`text-white font-bold text-xl ${message.userProfilePicture ? 'hidden' : ''}`}>
+                          {message.name?.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-1">
+                          <h3 className="text-lg font-bold text-gray-900 truncate">{message.name || 'N/A'}</h3>
+                          {!message.isRead && (
+                            <Badge variant="primary" className="text-xs">New</Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-gray-500">
+                          {new Date(message.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3 mb-4">
+                      <div className="flex items-center space-x-2 text-sm">
+                        <Mail className="w-4 h-4 text-gray-400" />
+                        <span className="text-gray-700">{message.email || 'N/A'}</span>
+                      </div>
+                      
+                      {message.phone && message.phone !== 'N/A' && (
+                        <div className="flex items-center space-x-2 text-sm">
+                          <Phone className="w-4 h-4 text-gray-400" />
+                          <span className="text-gray-700">{message.phone}</span>
+                        </div>
+                      )}
+
+                      {message.subject && message.subject !== 'N/A' && (
+                        <div className="pt-2">
+                          <p className="text-xs font-semibold text-gray-500 mb-1">SUBJECT:</p>
+                          <p className="text-sm font-medium text-gray-900">{message.subject}</p>
+                        </div>
+                      )}
+
+                      <div className="pt-2">
+                        <p className="text-xs font-semibold text-gray-500 mb-1">MESSAGE:</p>
+                        <p className="text-sm text-gray-700 leading-relaxed">{message.message || 'N/A'}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-4 border-t border-gray-200">
+                      {!message.isRead ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleMarkMessageAsRead(message.id)}
+                          className="text-blue-600 hover:bg-blue-50"
+                        >
+                          Mark as Read
+                        </Button>
+                      ) : (
+                        <Badge variant="secondary" className="text-xs">Read</Badge>
+                      )}
+                      
+                      <button
+                        onClick={() => handleDeleteMessage(message.id)}
+                        className="text-red-600 hover:text-red-800 transition-colors p-2 hover:bg-red-50 rounded-full"
+                        title="Delete message"
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </main>
     </div>
   );
 };
 
-export default ChefDashboard;
+export default AdminDashboard;

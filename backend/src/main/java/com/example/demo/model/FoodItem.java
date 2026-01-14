@@ -30,13 +30,21 @@ public class FoodItem {
     @NotNull(message = "Availability is required")
     private Boolean available;
 
-    private String imagePath; // Stores the path to the image file on the server
+    private String imagePath; // Stores the path to the main image file on the server
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Column(name = "image_path")
+    private Set<String> imagePaths = new HashSet<>(); // Stores multiple image paths
 
     private String preparationTime; // e.g., "20-25 min"
 
+    @Column(columnDefinition = "TEXT")
+    private String sizes; // JSON string storing size availability and stock: {"S":{"available":true,"stock":10},...}
+
+    private String category; // e.g., "silk", "hemp", "cotton", "mixed"
+
     @ElementCollection(fetch = FetchType.EAGER)
-    @NotEmpty(message = "Tags cannot be empty")
-    private Set<String> tags; // e.g., "Bestseller", "Spicy"
+    private Set<String> tags; // Optional tags field (e.g., "Bestseller", "Premium")
 
     @DecimalMin(value = "0.0", inclusive = true)
     @DecimalMax(value = "100.0", inclusive = true)
@@ -145,6 +153,30 @@ public class FoodItem {
 
     public void setImagePath(String imagePath) {
         this.imagePath = imagePath != null ? imagePath : "";
+    }
+
+    public Set<String> getImagePaths() {
+        return imagePaths != null ? imagePaths : new HashSet<>();
+    }
+
+    public void setImagePaths(Set<String> imagePaths) {
+        this.imagePaths = imagePaths != null ? new HashSet<>(imagePaths) : new HashSet<>();
+    }
+
+    public String getSizes() {
+        return sizes;
+    }
+
+    public void setSizes(String sizes) {
+        this.sizes = sizes;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
     }
 
     public String getPreparationTime() {

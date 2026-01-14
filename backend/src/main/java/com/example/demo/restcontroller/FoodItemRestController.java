@@ -94,6 +94,35 @@ public class FoodItemRestController {
         }
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> getFoodById(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            logger.info("Fetching food item with id: {}", id);
+            FoodItem food = foodItemService.findById(id);
+            
+            if (food == null) {
+                logger.warn("Food item with id {} not found", id);
+                response.put("status", "error");
+                response.put("message", "Food item not found");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+            }
+
+            FoodItemDto foodDto = new FoodItemDto();
+            mapFoodToDto(food, foodDto);
+
+            response.put("status", "success");
+            response.put("message", "Food item retrieved successfully");
+            response.put("data", foodDto);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("Error fetching food item with id {}: {}", id, e.getMessage());
+            response.put("status", "error");
+            response.put("message", "Failed to fetch food item: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
     @GetMapping("/list/by-user")
     public ResponseEntity<Map<String, Object>> getFoodsByUserId(
             @RequestParam Long userId,
@@ -150,15 +179,17 @@ public class FoodItemRestController {
             @RequestParam(value = "originalPrice", required = false) String originalPrice,
             @RequestParam(value = "available") String available,
             @RequestParam(value = "preparationTime", required = false) String preparationTime,
+            @RequestParam(value = "sizes", required = false) String sizes,
+            @RequestParam(value = "category", required = false) String category,
             @RequestParam(value = "tags", required = false) String tags,
             @RequestParam(value = "discountPercentage", required = false) String discountPercentage,
-            @RequestPart(value = "image", required = false) MultipartFile image,
+            @RequestPart(value = "image", required = false) MultipartFile[] images,
             @RequestParam(value = "userId") Long userId) {
         Map<String, Object> response = new HashMap<>();
         logger.info("Received add food request: name={}, description={}, price={}, originalPrice={}, available={}, " +
-                "preparationTime={}, tags={}, discountPercentage={}, image={}, userId={}",
+                "preparationTime={}, tags={}, discountPercentage={}, images count={}, userId={}",
                 name, description, price, originalPrice, available, preparationTime, tags, discountPercentage,
-                image != null ? image.getOriginalFilename() : "null", userId);
+                images != null ? images.length : 0, userId);
 
         User user = userService.findById(userId);
         if (user == null) {
@@ -198,14 +229,37 @@ public class FoodItemRestController {
         }
 
         try {
-            String imagePath = "";
-            if (image != null && !image.isEmpty()) {
-                imagePath = fileStorageService.storeFile(image);
-                logger.info("Image successfully saved with path: {}", imagePath);
-            } else {
-                logger.warn("No valid image provided for upload");
+            // Handle multiple images
+            Set<String> imagePaths = new HashSet<>();
+            String mainImagePath = "";
+            if (images != null && images.length > 0) {
+                for (MultipartFile image : images) {
+                    if (image != null && !image.isEmpty()) {
+                        String path = fileStorageService.storeFile(image);
+                        imagePaths.add(path);
+                        if (mainImagePath.isEmpty()) {
+                            mainImagePath = path; // First image is the main image
+                        }
+                        logger.info("Image successfully saved with path: {}", path);
+                    }
+                }
             }
-            foodItem.setImagePath(imagePath);
+            
+            if (mainImagePath.isEmpty()) {
+                logger.warn("No valid images provided for upload");
+            }
+            
+            foodItem.setImagePath(mainImagePath);
+            foodItem.setImagePaths(imagePaths);
+            
+            // Set sizes and category
+            if (sizes != null && !sizes.isEmpty()) {
+                foodItem.setSizes(sizes);
+            }
+            if (category != null && !category.isEmpty()) {
+                foodItem.setCategory(category);
+            }
+            
             FoodItem savedFood = foodItemService.saveFood(foodItem);
 
             FoodItemDto responseDto = new FoodItemDto();
@@ -241,15 +295,17 @@ public class FoodItemRestController {
             @RequestParam(value = "originalPrice", required = false) String originalPrice,
             @RequestParam(value = "available", required = false) String available,
             @RequestParam(value = "preparationTime", required = false) String preparationTime,
+            @RequestParam(value = "sizes", required = false) String sizes,
+            @RequestParam(value = "category", required = false) String category,
             @RequestParam(value = "tags", required = false) String tags,
             @RequestParam(value = "discountPercentage", required = false) String discountPercentage,
-            @RequestPart(value = "image", required = false) MultipartFile image,
+            @RequestPart(value = "image", required = false) MultipartFile[] images,
             @RequestParam(value = "userId", required = false) Long userId) {
         Map<String, Object> response = new HashMap<>();
         logger.info("Received update food request for id {}: name={}, description={}, price={}, originalPrice={}, available={}, " +
-                "preparationTime={}, tags={}, discountPercentage={}, image={}, userId={}",
+                "preparationTime={}, tags={}, discountPercentage={}, images count={}, userId={}",
                 id, name, description, price, originalPrice, available, preparationTime, tags, discountPercentage,
-                image != null ? image.getOriginalFilename() : "null", userId);
+                images != null ? images.length : 0, userId);
 
         FoodItem existingFood = foodItemService.findById(id);
         if (existingFood == null) {
@@ -295,23 +351,46 @@ public class FoodItemRestController {
         }
 
         try {
-            String newImagePath = existingFood.getImagePath() != null ? existingFood.getImagePath() : "";
-            if (image != null && !image.isEmpty()) {
-                if (existingFood.getImagePath() != null) {
+            // Handle multiple images if provided
+            if (images != null && images.length > 0) {
+                Set<String> imagePaths = new HashSet<>();
+                String mainImagePath = existingFood.getImagePath();
+                
+                // Delete old images if replacing
+                if (existingFood.getImagePath() != null && !existingFood.getImagePath().isEmpty()) {
                     Path oldImagePath = Paths.get("uploads/images/" + existingFood.getImagePath().replace("/images/", ""));
                     try {
                         Files.deleteIfExists(oldImagePath);
-                        logger.info("Old image deleted: {}", existingFood.getImagePath());
+                        logger.info("Old main image deleted: {}", existingFood.getImagePath());
                     } catch (IOException e) {
                         logger.warn("Failed to delete old image: {}", e.getMessage(), e);
                     }
                 }
-                newImagePath = fileStorageService.storeFile(image);
-                logger.info("New image saved with path: {}", newImagePath);
-            } else {
-                logger.info("No new image provided for update");
+                
+                // Save new images
+                for (MultipartFile image : images) {
+                    if (image != null && !image.isEmpty()) {
+                        String path = fileStorageService.storeFile(image);
+                        imagePaths.add(path);
+                        if (mainImagePath == null || mainImagePath.isEmpty()) {
+                            mainImagePath = path; // First image is the main image
+                        }
+                        logger.info("New image saved with path: {}", path);
+                    }
+                }
+                
+                existingFood.setImagePath(mainImagePath);
+                existingFood.setImagePaths(imagePaths);
             }
-            existingFood.setImagePath(newImagePath);
+            
+            // Update sizes and category if provided
+            if (sizes != null && !sizes.isEmpty()) {
+                existingFood.setSizes(sizes);
+            }
+            if (category != null && !category.isEmpty()) {
+                existingFood.setCategory(category);
+            }
+            
             FoodItem updatedFood = foodItemService.saveFood(existingFood);
 
             FoodItemDto responseDto = new FoodItemDto();
@@ -576,7 +655,10 @@ public class FoodItemRestController {
         dto.setOriginalPrice(food.getOriginalPrice());
         dto.setAvailable(food.getAvailable() != null ? food.getAvailable() : false);
         dto.setImagePath(food.getImagePath() != null ? food.getImagePath() : "");
+        dto.setImagePaths(food.getImagePaths() != null ? new HashSet<>(food.getImagePaths()) : new HashSet<>());
         dto.setPreparationTime(food.getPreparationTime() != null ? food.getPreparationTime() : "");
+        dto.setSizes(food.getSizes());
+        dto.setCategory(food.getCategory() != null ? food.getCategory() : "mixed");
         dto.setTags(food.getTags() != null ? new HashSet<>(food.getTags()) : new HashSet<>());
         dto.setDiscountPercentage(food.getDiscountPercentage() != null ? food.getDiscountPercentage() : 0.0);
         if (food.getUser() != null) {

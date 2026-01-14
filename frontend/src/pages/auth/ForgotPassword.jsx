@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail } from 'lucide-react';
 import { apiService } from '../../api/apiService';
+import { toast } from 'react-toastify';
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
@@ -18,21 +19,30 @@ const ForgotPassword = () => {
         const result = await apiService.forgotPassword(email);
         // Store email in localStorage for the reset password page
         localStorage.setItem('resetEmail', email);
+        toast.success('OTP sent to your email! Please check your inbox.', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
         navigate('/reset-password');
       } catch (err) {
-        setError(err.message || 'Failed to send reset link. Please try again.');
+        const errorMsg = err.message || 'Failed to send reset link. Please try again.';
+        setError(errorMsg);
+        toast.error(errorMsg, {
+          position: 'top-right',
+          autoClose: 3000,
+        });
       } finally {
         setIsLoading(false);
       }
     };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-6">
         <div className="text-center">
           <div className="mb-6">
-            <div className="w-24 h-24 bg-gradient-to-br from-green-100 to-green-200 rounded-full flex items-center justify-center mx-auto relative">
-              <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center">
+            <div className="w-24 h-24 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center mx-auto relative">
+              <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center">
                 <span className="text-white font-bold text-xl">🌵</span>
               </div>
               <div className="absolute -top-2 -right-2 w-6 h-6 bg-yellow-400 rounded-full flex items-center justify-center">
@@ -68,11 +78,11 @@ const ForgotPassword = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full pl-10 pr-12 py-3 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-green-500 focus:border-green-500 sm:text-sm"
+                  className="block w-full pl-10 pr-12 py-3 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                   placeholder="Enter your email address"
                 />
                 <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
-                  <Mail className="h-5 w-5 text-green-500" />
+                  <Mail className="h-5 w-5 text-blue-500" />
                 </div>
               </div>
             </div>
@@ -80,7 +90,7 @@ const ForgotPassword = () => {
             <div className="text-center">
               <p className="text-gray-600">
                 Remember the password?{' '}
-                <a href="#" className="text-green-600 hover:text-green-700 font-medium">
+                <a href="#" className="text-blue-600 hover:text-blue-700 font-medium">
                   Sign in
                 </a>
               </p>
@@ -90,7 +100,7 @@ const ForgotPassword = () => {
               type="submit"
               onClick={handleSubmit}
               disabled={isLoading}
-              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-500 hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-500 hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {isLoading ? 'Sending...' : 'Submit'}
             </button>

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Mail, Lock, User, MapPin, Phone, Utensils } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User, MapPin, Phone, ShoppingBag } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Card from '../../components/ui/Card';
 import { apiService } from '../../api/apiService';
 import { useAuth } from '../../context/AuthContext';
+import { toast } from 'react-toastify';
 
 const Signup = () => {
   const [formData, setFormData] = useState({
@@ -52,28 +53,29 @@ const Signup = () => {
 
       const { latitude, longitude } = position.coords;
 
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`
-      );
-      const data = await response.json();
-
-      if (data && data.address) {
-        const locationParts = [];
-        if (data.address.neighbourhood) locationParts.push(data.address.neighbourhood);
-        if (data.address.suburb) locationParts.push(data.address.suburb);
-        if (data.address.city || data.address.town || data.address.village) {
-          locationParts.push(data.address.city || data.address.town || data.address.village);
-        }
-        const locationName = locationParts.length > 0 ? locationParts.join(', ') : data.display_name || 'Unknown location';
-        setFormData((prev) => ({
-          ...prev,
-          location: locationName,
-        }));
-      } else {
-        setError('Unable to retrieve specific location name');
-      }
+      // Simplified location - just use coordinates instead of reverse geocoding
+      // This avoids CORS issues with OpenStreetMap API
+      const locationName = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+      setFormData((prev) => ({
+        ...prev,
+        location: locationName,
+      }));
+      
+      // Optional: Show success message
+      console.log('Location retrieved:', locationName);
     } catch (err) {
-      setError('Failed to get location. Please enable location services or enter manually (e.g., Kumari Pati, Lalitpur).');
+      let errorMsg = 'Unable to retrieve location. Please enter manually.';
+      if (err.code === err.PERMISSION_DENIED) {
+        errorMsg = 'Location permission denied. Please enter your location manually.';
+      } else if (err.code === err.TIMEOUT) {
+        errorMsg = 'Location request timed out. Please enter your location manually.';
+      }
+      setError(errorMsg);
+      toast.warning(errorMsg, {
+        position: 'top-right',
+        autoClose: 3000,
+      });
+      console.error('Location error:', err);
     } finally {
       setLocationLoading(false);
     }
@@ -83,6 +85,10 @@ const Signup = () => {
     e.preventDefault();
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
+      toast.error('Passwords do not match', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
       return;
     }
 
@@ -100,35 +106,53 @@ const Signup = () => {
       };
       await apiService.register(userData);
       // Store user data temporarily for OTP verification
+      // Don't call login() yet - we don't have a valid user ID or token
       const tempUser = {
-        id: null, // No ID yet until OTP verification
         username: userData.username,
         email: userData.email,
         role: userData.role,
       };
       localStorage.setItem('tempUser', JSON.stringify(tempUser));
-      login(tempUser, null); // Update AuthContext with temporary user, no token yet
+      toast.success('Registration successful! Please check your email for OTP.', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
       navigate('/otp');
     } catch (err) {
-      setError(err.message || 'Registration failed. Please try again.');
+      const errorMsg = err.message || 'Registration failed. Please try again.';
+      setError(errorMsg);
+      toast.error(errorMsg, {
+        position: 'top-right',
+        autoClose: 3000,
+      });
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <div className="mb-8">
-            <div className="w-24 h-24 bg-gradient-to-br from-green-100 to-emerald-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-              <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center">
-                <span className="text-white font-bold text-xl">O</span>
-              </div>
+            <div className="w-28 h-28 bg-gradient-to-br from-blue-100 to-indigo-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg overflow-hidden p-4">
+              <img 
+                src="/logo.png" 
+                alt="A4 Handicraft Logo" 
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  // Fallback if logo not found - show "A4" text
+                  e.target.style.display = 'none';
+                  const fallback = document.createElement('div');
+                  fallback.className = 'w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center';
+                  fallback.innerHTML = '<span class="text-white font-bold text-xl">A4</span>';
+                  e.target.parentElement.appendChild(fallback);
+                }}
+              />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-gray-900 mb-2">Create Account</h2>
-          <p className="text-gray-600">Join us and start ordering or cooking delicious homemade food</p>
+          <p className="text-gray-600">Join us and start shopping premium handicraft products</p>
         </div>
 
         <Card className="p-8">
@@ -253,14 +277,13 @@ const Signup = () => {
                     name="role"
                     value={formData.role}
                     onChange={handleChange}
-                    className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500 sm:text-sm"
+                    className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                     required
                   >
-                    <option value="USER">User</option>
-                    <option value="CHEF">Chef</option>
-                    <option value="DELIVERY">Delivery</option>
+                    <option value="USER">User (Customer)</option>
+                    <option value="DELIVERY">Delivery Personnel</option>
                   </select>
-                  <Utensils className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <ShoppingBag className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                 </div>
               </div>
             </div>
@@ -269,12 +292,12 @@ const Signup = () => {
               <input
                 id="terms"
                 type="checkbox"
-                className="h-4 w-4 text-green-600 focus:ring-green-500 border-gray-300 rounded"
+                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                 required
               />
               <label htmlFor="terms" className="ml-2 block text-sm text-gray-700">
                 I agree to the{' '}
-                <Link to="/" className="text-green-600 hover:text-green-700 transition-colors duration-200">
+                <Link to="/" className="text-blue-600 hover:text-blue-700 transition-colors duration-200">
                   Terms and Conditions
                 </Link>
               </label>
@@ -293,7 +316,7 @@ const Signup = () => {
                 Already have an account?{' '}
                 <Link
                   to="/login"
-                  className="text-green-600 hover:text-green-700 font-medium transition-colors duration-200"
+                  className="text-blue-600 hover:text-blue-700 font-medium transition-colors duration-200"
                 >
                   Sign in
                 </Link>

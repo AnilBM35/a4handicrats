@@ -9,7 +9,7 @@ import imagePathService from '../services/imageLocation/imagePath';
 const Stores = () => {
   const [selectedLocation, setSelectedLocation] = useState('All');
   const [sortBy, setSortBy] = useState('relevance');
-  const [chefs, setChefs] = useState([]);
+  const [chefs, setChefs] = useState([]); // Using same API, represents artisans
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [userLocation, setUserLocation] = useState(null);
@@ -58,13 +58,13 @@ const Stores = () => {
     }
   }, []);
 
-  // Create dynamic locations based on chef data
+  // Create dynamic locations based on store data
   const locations = React.useMemo(() => {
     if (!chefs || chefs.length === 0) {
       return [{ name: 'All', count: 0 }];
     }
 
-    // Count chefs by location
+    // Count stores by location
     const locationCounts = {};
     chefs.forEach(chef => {
       if (chef.location) {
@@ -95,8 +95,8 @@ const Stores = () => {
   const sortOptions = [
     { value: 'relevance', label: 'Most Relevant' },
     { value: 'rating', label: 'Highest Rated' },
-    { value: 'delivery-time', label: 'Fastest Delivery' },
-    { value: 'cost', label: 'Cost: Low to High' },
+    { value: 'delivery-time', label: 'Fastest Shipping' },
+    { value: 'cost', label: 'Price: Low to High' },
   ];
 
   useEffect(() => {
@@ -112,12 +112,12 @@ const Stores = () => {
       });
   }, []);
 
-  // Filter chefs by location and search term
+  // Filter stores by location and search term
   const filteredChefs = chefs.filter(chef => {
     let matchesLocation = selectedLocation === 'All';
     
     if (!matchesLocation && chef.location) {
-      // Extract main city from chef's location for precise matching
+      // Extract main city from store's location for precise matching
       const chefMainCity = chef.location.split(',')[0]?.trim();
       matchesLocation = chefMainCity === selectedLocation;
     }
@@ -129,7 +129,7 @@ const Stores = () => {
     return matchesLocation && matchesSearch;
   });
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-lg">Loading chefs...</div>;
+  if (loading) return <div className="min-h-screen flex items-center justify-center text-lg">Loading stores...</div>;
   if (error) return <div className="min-h-screen flex items-center justify-center text-red-500 text-lg">{error}</div>;
 
   return (
@@ -139,10 +139,10 @@ const Stores = () => {
         <div className="mb-6 sm:mb-8 lg:mb-10">
           <div className="text-center sm:text-left">
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-900 mb-3 sm:mb-4">
-              Discover <span className="text-green-600">Home Chefs</span>
+              Discover <span className="text-blue-600">Quality Stores</span>
             </h1>
             <p className="text-base sm:text-lg lg:text-xl text-gray-600 mb-6 sm:mb-8">
-              Authentic homemade food from verified local chefs in your neighborhood
+              Premium handicraft products from verified stores in your area
             </p>
           </div>
           
@@ -152,10 +152,10 @@ const Stores = () => {
               <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search chefs, cuisines, or locations..."
+                placeholder="Search stores, products, or locations..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-12 pr-4 py-3 sm:py-4 bg-white border border-gray-200 rounded-2xl shadow-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent text-sm sm:text-base"
+                className="w-full pl-12 pr-4 py-3 sm:py-4 bg-white border border-gray-200 rounded-2xl shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm sm:text-base"
               />
             </div>
           </div>
@@ -168,7 +168,7 @@ const Stores = () => {
             {/* Location Filter */}
             <Card className="p-4 sm:p-6 shadow-lg border-gray-200">
               <div className="flex items-center space-x-2 mb-4">
-                <MapPin className="w-5 h-5 sm:w-6 sm:h-6 text-green-600" />
+                <MapPin className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600" />
                 <span className="text-base sm:text-lg font-bold text-gray-900">Location</span>
               </div>
                               <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
@@ -190,7 +190,7 @@ const Stores = () => {
                       onClick={() => setSelectedLocation(location.name)}
                       className={`w-full flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3 rounded-lg transition-all duration-200 text-sm sm:text-base ${
                         selectedLocation === location.name
-                          ? 'bg-green-50 text-green-600 border border-green-200 shadow-md'
+                          ? 'bg-blue-50 text-blue-600 border border-blue-200 shadow-md'
                           : 'text-gray-600 hover:bg-gray-50 border border-transparent hover:shadow-sm'
                       }`}
                     >
@@ -210,7 +210,7 @@ const Stores = () => {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent text-sm sm:text-base"
+                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm sm:text-base"
               >
                 {sortOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -231,7 +231,7 @@ const Stores = () => {
                   <div className="space-y-1 sm:space-y-2">
                     {['Under 30 min', '30-45 min', '45+ min'].map((time) => (
                       <label key={time} className="flex items-center text-sm">
-                        <input type="checkbox" className="rounded text-green-500 mr-2" />
+                        <input type="checkbox" className="rounded text-blue-500 mr-2" />
                         <span className="text-gray-600">{time}</span>
                       </label>
                     ))}
@@ -244,7 +244,7 @@ const Stores = () => {
                   <div className="space-y-1 sm:space-y-2">
                     {['4.5+', '4.0+', '3.5+'].map((rating) => (
                       <label key={rating} className="flex items-center text-sm">
-                        <input type="checkbox" className="rounded text-green-500 mr-2" />
+                        <input type="checkbox" className="rounded text-blue-500 mr-2" />
                         <span className="text-gray-600">{rating} ⭐</span>
                       </label>
                     ))}
@@ -267,7 +267,7 @@ const Stores = () => {
                   <div className="flex items-center space-x-2">
                     <button 
                       onClick={() => setViewMode('grid')}
-                      className={`p-2 rounded-lg transition-colors ${viewMode === 'grid' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-gray-600'}`}
+                      className={`p-2 rounded-lg transition-colors ${viewMode === 'grid' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
                     >
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M3 3h7v7H3V3zm0 11h7v7H3v-7zm11-11h7v7h-7V3zm0 11h7v7h-7v-7z"/>
@@ -275,7 +275,7 @@ const Stores = () => {
                     </button>
                     <button 
                       onClick={() => setViewMode('list')}
-                      className={`p-2 rounded-lg transition-colors ${viewMode === 'list' ? 'bg-green-100 text-green-600' : 'text-gray-400 hover:text-gray-600'}`}
+                      className={`p-2 rounded-lg transition-colors ${viewMode === 'list' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
                     >
                       <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>
@@ -324,7 +324,7 @@ const Stores = () => {
                   return (
                                          <Card 
                        key={chef.id} 
-                       className={`overflow-hidden shadow-lg border-2 border-gray-100 hover:border-green-200 hover:shadow-xl transition-all duration-300 ${
+                       className={`overflow-hidden shadow-lg border-2 border-gray-100 hover:border-blue-200 hover:shadow-xl transition-all duration-300 ${
                          viewMode === 'list' ? 'w-full' : ''
                        }`}
                      >
@@ -338,7 +338,7 @@ const Stores = () => {
                                                          <div className={`${viewMode === 'grid' 
                                ? 'w-16 h-16 sm:w-20 sm:h-20' 
                                : 'w-full h-48 sm:h-64'
-                             } rounded-2xl overflow-hidden bg-gradient-to-br from-green-400 to-green-500 flex items-center justify-center shadow-lg`}>
+                             } rounded-2xl overflow-hidden bg-gradient-to-br from-blue-400 to-blue-500 flex items-center justify-center shadow-lg`}>
                               {chef.profilePicture ? (
                                 <img
                                   src={imagePathService.getImageUrl(chef.profilePicture)}
@@ -354,7 +354,7 @@ const Stores = () => {
                                 style={{ display: chef.profilePicture ? 'none' : 'block' }} />
                             </div>
                             {/* Online indicator */}
-                            <div className={`absolute ${viewMode === 'grid' ? '-bottom-1 -right-1' : 'top-4 right-4'} w-5 h-5 bg-green-500 rounded-full border-2 border-white flex items-center justify-center`}>
+                            <div className={`absolute ${viewMode === 'grid' ? '-bottom-1 -right-1' : 'top-4 right-4'} w-5 h-5 bg-blue-500 rounded-full border-2 border-white flex items-center justify-center`}>
                               <div className="w-2 h-2 bg-white rounded-full"></div>
                             </div>
                              
@@ -374,7 +374,7 @@ const Stores = () => {
                                   </div>
                                   {/* Verified Badge - Below rating stars */}
                                   <div className="mt-2">
-                                    <Badge variant="success" className="text-xs px-2 py-1 bg-green-500 text-white flex items-center shadow-sm">
+                                    <Badge variant="success" className="text-xs px-2 py-1 bg-blue-500 text-white flex items-center shadow-sm">
                                       <Award className="w-3 h-3 mr-1" />
                                       Verified
                                     </Badge>
@@ -382,7 +382,7 @@ const Stores = () => {
                                 </div>
                                                                  {distance && (
                                    <div className="text-right flex-shrink-0">
-                                     <span className="text-sm font-bold text-green-600">{distance} km</span>
+                                     <span className="text-sm font-bold text-blue-600">{distance} km</span>
                                      <p className="text-xs text-gray-500">away</p>
                                    </div>
                                  )}
@@ -406,7 +406,7 @@ const Stores = () => {
                                  </div>
                                  {/* Verified Badge - Below rating stars */}
                                  <div className="mb-2">
-                                   <Badge variant="success" className="text-xs px-2 py-1 bg-green-500 text-white flex items-center shadow-sm">
+                                   <Badge variant="success" className="text-xs px-2 py-1 bg-blue-500 text-white flex items-center shadow-sm">
                                      <Award className="w-3 h-3 mr-1" />
                                      Verified
                                    </Badge>
@@ -414,7 +414,7 @@ const Stores = () => {
                               </div>
                                                              {distance && (
                                  <div className="text-right flex-shrink-0">
-                                   <span className="text-lg font-bold text-green-600">{distance} km</span>
+                                   <span className="text-lg font-bold text-blue-600">{distance} km</span>
                                    <p className="text-sm text-gray-500">away</p>
                                  </div>
                                )}
@@ -433,7 +433,7 @@ const Stores = () => {
                               <span className="text-sm text-gray-600 truncate">{shortenLocation(chef.location)}</span>
                             </div>
                             <div className="flex items-center space-x-2">
-                              <Phone className="w-4 h-4 text-green-500 flex-shrink-0" />
+                              <Phone className="w-4 h-4 text-blue-500 flex-shrink-0" />
                               <span className="text-sm text-gray-600">{chef.phoneNumber}</span>
                             </div>
                             <div className="flex items-center space-x-2">
@@ -477,10 +477,10 @@ const Stores = () => {
                                <Button 
                                  size={viewMode === 'grid' ? 'sm' : 'md'} 
                                  variant="outline" 
-                                 className="text-green-600 border-green-600 hover:bg-green-50 flex-1"
+                                 className="text-blue-600 border-blue-600 hover:bg-blue-50 flex-1"
                                  onClick={() => {
                                    const phoneNumber = chef.phoneNumber.replace(/[^\d]/g, '');
-                                   const message = `Hi! I'm interested in ordering food from your home kitchen. I found you on our platform.`;
+                                   const message = `Hi! I'm interested in ordering product from your home kitchen. I found you on our platform.`;
                                    const whatsappUrl = `https://wa.me/977${phoneNumber}?text=${encodeURIComponent(message)}`;
                                    window.open(whatsappUrl, '_blank');
                                  }}
@@ -490,7 +490,7 @@ const Stores = () => {
                                </Button>
                                <Button 
                                  size={viewMode === 'grid' ? 'sm' : 'md'} 
-                                 className="bg-gradient-to-r from-green-500 to-green-600 text-white flex-1 hover:from-green-600 hover:to-green-700"
+                                 className="bg-gradient-to-r from-blue-500 to-blue-600 text-white flex-1 hover:from-blue-600 hover:to-blue-700"
                                >
                                  View Menu
                                </Button>

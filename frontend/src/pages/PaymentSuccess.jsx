@@ -255,7 +255,7 @@ const PaymentSuccess = () => {
   };
 
   const handleContinueShopping = () => {
-    navigate('/menu');
+    navigate('/products');
   };
 
   const handleGoHome = () => {
@@ -333,7 +333,7 @@ const PaymentSuccess = () => {
         <Card className="p-8 text-center">
           {/* Success Icon */}
           <div className="mb-6">
-            <CheckCircle className="w-20 h-20 text-green-500 mx-auto" />
+            <CheckCircle className="w-20 h-20 text-blue-500 mx-auto" />
           </div>
 
           {/* Success Message */}

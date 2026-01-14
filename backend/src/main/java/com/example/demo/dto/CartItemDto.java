@@ -15,6 +15,7 @@ public class CartItemDto {
     private String preparationTime;
     private Set<String> tags;
     private Double discountPercentage;
+    private String size; // Size of the product (S, M, L)
 
     // Default constructor
     public CartItemDto() {}
@@ -106,5 +107,13 @@ public class CartItemDto {
 
     public void setDiscountPercentage(Double discountPercentage) {
         this.discountPercentage = discountPercentage;
+    }
+
+    public String getSize() {
+        return size;
+    }
+
+    public void setSize(String size) {
+        this.size = size;
     }
 }

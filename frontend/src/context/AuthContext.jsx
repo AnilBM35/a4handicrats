@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
 
 const AuthContext = createContext(undefined);
 
@@ -13,6 +14,7 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   // Initialize user and token from localStorage on mount
   useEffect(() => {
@@ -34,11 +36,19 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem('token');
       }
     }
+    setLoading(false);
   }, []);
 
   const login = (userData, authToken) => {
+    // Validate that user ID is a valid number
+    const userId = userData.id;
+    if (!userId || isNaN(Number(userId))) {
+      console.error('Invalid user ID:', userId);
+      throw new Error('Invalid user data received from server');
+    }
+    
     const validUser = {
-      id: userData.id,
+      id: Number(userId), // Ensure it's stored as a number
       username: userData.username,
       email: userData.email,
       role: userData.role,
@@ -49,19 +59,30 @@ export const AuthProvider = ({ children }) => {
     setToken(authToken);
     localStorage.setItem('user', JSON.stringify(validUser));
     localStorage.setItem('token', authToken);
+    // Show success message for successful login
+    toast.success(`Welcome back, ${validUser.username || 'User'}!`, {
+      position: 'top-right',
+      autoClose: 2000,
+    });
   };
 
   const logout = () => {
+    const userName = user?.username || 'User';
     setUser(null);
     setToken(null);
     localStorage.removeItem('user');
     localStorage.removeItem('token');
     localStorage.removeItem('tempUser');
+    toast.info(`Goodbye, ${userName}! You've been logged out.`, {
+      position: 'top-right',
+      autoClose: 2000,
+    });
   };
 
   const value = {
     user,
     token,
+    loading,
     login,
     logout,
     setUser, // Expose setUser directly for OTPVerification

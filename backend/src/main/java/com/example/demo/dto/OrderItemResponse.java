@@ -2,16 +2,18 @@ package com.example.demo.dto;
 
 public class OrderItemResponse {
     private Long orderItemId; // Added orderItemId field
-    private FoodItemDto foodItem;
+    private FoodItemDto product; // Changed from foodItem to product for frontend consistency
     private Integer quantity;
+    private Double price; // Added price field for convenience
 
     public OrderItemResponse() {
     }
 
-    public OrderItemResponse(Long orderItemId, FoodItemDto foodItem, Integer quantity) {
+    public OrderItemResponse(Long orderItemId, FoodItemDto product, Integer quantity) {
         this.orderItemId = orderItemId;
-        this.foodItem = foodItem;
+        this.product = product;
         this.quantity = quantity != null ? quantity : 0;
+        this.price = product != null ? product.getPrice() : 0.0; // Set price from product
     }
 
     public Long getOrderItemId() {
@@ -22,12 +24,13 @@ public class OrderItemResponse {
         this.orderItemId = orderItemId;
     }
 
-    public FoodItemDto getFoodItem() {
-        return foodItem;
+    public FoodItemDto getProduct() {
+        return product;
     }
 
-    public void setFoodItem(FoodItemDto foodItem) {
-        this.foodItem = foodItem;
+    public void setProduct(FoodItemDto product) {
+        this.product = product;
+        this.price = product != null ? product.getPrice() : 0.0; // Update price when product is set
     }
 
     public Integer getQuantity() {
@@ -38,12 +41,21 @@ public class OrderItemResponse {
         this.quantity = quantity != null ? quantity : 0;
     }
 
+    public Double getPrice() {
+        return price;
+    }
+
+    public void setPrice(Double price) {
+        this.price = price;
+    }
+
     @Override
     public String toString() {
         return "OrderItemResponse{" +
                 "orderItemId=" + orderItemId +
-                ", foodItem=" + foodItem +
+                ", product=" + product +
                 ", quantity=" + quantity +
+                ", price=" + price +
                 '}';
     }
 }

@@ -27,6 +27,9 @@ public class AddToCart implements Serializable {
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 
+    @Column(name = "size")
+    private String size; // Size of the product (S, M, L)
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -112,6 +115,14 @@ public class AddToCart implements Serializable {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getSize() {
+        return size;
+    }
+
+    public void setSize(String size) {
+        this.size = size;
     }
 
     // Lifecycle methods with time zone consideration

@@ -5,7 +5,7 @@ import com.example.demo.model.FoodFeed;
 import com.example.demo.model.FeedType;
 import com.example.demo.model.Recipe;
 import com.example.demo.model.User;
-import com.example.demo.repository.CommentRepository;
+import com.example.demo.repository.FeedCommentRepository;
 import com.example.demo.repository.FoodFeedRepository;
 import org.hibernate.Hibernate;
 import org.slf4j.Logger;
@@ -27,7 +27,7 @@ public class FoodFeedService {
     private FoodFeedRepository foodFeedRepository;
 
     @Autowired
-    private CommentRepository commentRepository;
+    private FeedCommentRepository feedCommentRepository;
 
     @Autowired
     private UserService userService;
@@ -69,7 +69,7 @@ public class FoodFeedService {
         User user = userService.findById(userId);
         Comment comment = new Comment(user, text);
         feed.addComment(comment);
-        return commentRepository.save(comment);
+        return feedCommentRepository.save(comment);
     }
 
     @Transactional

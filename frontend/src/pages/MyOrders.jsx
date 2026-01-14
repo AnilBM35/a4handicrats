@@ -123,9 +123,9 @@ const MyOrders = () => {
       'PLACED': { label: 'Order Placed', color: 'warning', icon: Package, bgColor: 'bg-yellow-50', textColor: 'text-yellow-800' },
       'CONFIRMED': { label: 'Confirmed', color: 'primary', icon: CheckCircle, bgColor: 'bg-blue-50', textColor: 'text-blue-800' },
       'PREPARING': { label: 'Preparing', color: 'warning', icon: Package, bgColor: 'bg-orange-50', textColor: 'text-orange-800' },
-      'READY': { label: 'Ready for Pickup', color: 'success', icon: CheckCircle, bgColor: 'bg-green-50', textColor: 'text-green-800' },
+      'READY': { label: 'Ready for Pickup', color: 'success', icon: CheckCircle, bgColor: 'bg-blue-50', textColor: 'text-blue-800' },
       'PICKED_UP': { label: 'Out for Delivery', color: 'primary', icon: Truck, bgColor: 'bg-blue-50', textColor: 'text-blue-800' },
-      'DELIVERED': { label: 'Delivered', color: 'success', icon: Home, bgColor: 'bg-green-50', textColor: 'text-green-800' },
+      'DELIVERED': { label: 'Delivered', color: 'success', icon: Home, bgColor: 'bg-blue-50', textColor: 'text-blue-800' },
       'CANCELLED': { label: 'Cancelled', color: 'error', icon: Package, bgColor: 'bg-red-50', textColor: 'text-red-800' },
     };
     return statusMap[status] || statusMap['PLACED'];
@@ -134,7 +134,7 @@ const MyOrders = () => {
   const getPaymentStatusInfo = (paymentStatus) => {
     const statusMap = {
       'PENDING': { label: 'Pending', color: 'warning', bgColor: 'bg-yellow-50', textColor: 'text-yellow-800' },
-      'PAID': { label: 'Paid', color: 'success', bgColor: 'bg-green-50', textColor: 'text-green-800' },
+      'PAID': { label: 'Paid', color: 'success', bgColor: 'bg-blue-50', textColor: 'text-blue-800' },
       'FAILED': { label: 'Failed', color: 'error', bgColor: 'bg-red-50', textColor: 'text-red-800' },
     };
     return statusMap[paymentStatus] || statusMap['PENDING'];
@@ -268,13 +268,13 @@ const MyOrders = () => {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">My Orders</h1>
-              <p className="text-gray-600 mt-1">Track and manage your food orders</p>
+              <p className="text-gray-600 mt-1">Track and manage your product orders</p>
             </div>
             <div className="flex items-center space-x-4">
               <Badge variant="success">
                 📦 {filteredAndSortedOrders.length} Orders
               </Badge>
-              <Button onClick={() => navigate('/menu')} variant="outline">
+              <Button onClick={() => navigate('/products')} variant="outline">
                 <ShoppingBag className="w-4 h-4 mr-2" />
                 Order More
               </Button>
@@ -301,15 +301,15 @@ const MyOrders = () => {
                     onClick={() => setSelectedFilter(filter.key)}
                     className={`flex items-center justify-between min-w-fit px-4 py-2 ${
                       isActive 
-                        ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
-                        : 'text-gray-700 border-gray-300 hover:border-green-500'
+                        ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600' 
+                        : 'text-gray-700 border-gray-300 hover:border-blue-500'
                     }`}
                   >
                     <span className="mr-2">{filter.label}</span>
                     <span 
                       className={`inline-flex items-center justify-center min-w-[20px] h-5 px-2 py-0.5 text-xs font-medium rounded-full ${
                         isActive 
-                          ? 'bg-green-500 text-white' 
+                          ? 'bg-blue-500 text-white' 
                           : 'bg-gray-200 text-gray-700'
                       }`}
                     >
@@ -329,7 +329,7 @@ const MyOrders = () => {
             </div>
             <h3 className="text-xl font-semibold text-gray-900 mb-2">No orders yet</h3>
             <p className="text-gray-600 mb-6">Start your culinary journey by placing your first order!</p>
-            <Button onClick={() => navigate('/menu')}>
+            <Button onClick={() => navigate('/products')}>
               <ShoppingBag className="w-4 h-4 mr-2" />
               Browse Menu
             </Button>
@@ -408,33 +408,34 @@ const MyOrders = () => {
                     <h4 className="text-lg font-semibold text-gray-900 mb-4">Ordered Items</h4>
                     <div className="space-y-4">
                       {order.orderItems?.map((orderItem, index) => {
-                        const foodItem = orderItem.foodItem;
+                        const product = orderItem.product || orderItem.foodItem || {};
+                        const imagePath = product.imagePaths?.[0] || product.imagePath || '';
                         return (
                           <div key={orderItem.orderItemId || index} className="flex items-center space-x-4 p-4 bg-gray-50 rounded-lg">
                             <img
-                              src={imagePathService.getImageUrl(foodItem.imagePath)}
-                              alt={foodItem.name}
+                              src={imagePath ? imagePathService.getImageUrl(imagePath) : 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'}
+                              alt={product.name || 'Product'}
                               className="w-16 h-16 rounded-lg object-cover"
-                              onError={(e) => { e.target.src = '/placeholder-image.jpg'; }}
+                              onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'; }}
                             />
                             <div className="flex-1">
                               <div className="flex items-start justify-between">
                                 <div>
-                                  <h5 className="font-semibold text-gray-900">{foodItem.name}</h5>
-                                  <p className="text-sm text-gray-600 mb-1">{foodItem.description}</p>
-                                  <p className="text-xs text-gray-500">by {foodItem.user?.username || 'Unknown Chef'}</p>
+                                  <h5 className="font-semibold text-gray-900">{product.name || 'Product'}</h5>
+                                  <p className="text-sm text-gray-600 mb-1">{product.description || 'No description'}</p>
+                                  <p className="text-xs text-gray-500">by {product.user?.username || 'Unknown Chef'}</p>
                                 </div>
                                 <div className="text-right">
-                                  <p className="font-semibold text-gray-900">NRs.{foodItem.price?.toFixed(2)}</p>
+                                  <p className="font-semibold text-gray-900">NRs.{product.price?.toFixed(2)}</p>
                                   <p className="text-sm text-gray-600">Qty: {orderItem.quantity}</p>
                                   <p className="text-sm font-semibold text-primary-600">
-                                    NRs.{(foodItem.price * orderItem.quantity)?.toFixed(2)}
+                                    NRs.{(product.price * orderItem.quantity)?.toFixed(2)}
                                   </p>
                                 </div>
                               </div>
-                              {foodItem.tags && foodItem.tags.length > 0 && (
+                              {product.tags && product.tags.length > 0 && (
                                 <div className="flex flex-wrap gap-1 mt-2">
-                                  {foodItem.tags.map((tag, tagIndex) => (
+                                  {product.tags.map((tag, tagIndex) => (
                                     <Badge key={`${orderItem.orderItemId}-${tag}-${tagIndex}`} variant="primary" size="sm">
                                       {tag}
                                     </Badge>
@@ -493,7 +494,7 @@ const MyOrders = () => {
                       )}
                       <Button
                         variant="outline"
-                        onClick={() => navigate('/menu')}
+                        onClick={() => navigate('/products')}
                         className="flex-1"
                       >
                         <ShoppingBag className="w-4 h-4 mr-2" />
@@ -526,7 +527,8 @@ const MyOrders = () => {
 
             <div className="space-y-3 mb-6 max-h-64 overflow-y-auto">
               {selectedOrder?.orderItems?.map((orderItem, index) => {
-                const foodItem = orderItem.foodItem;
+                const product = orderItem.product || orderItem.foodItem || {};
+                const imagePath = product.imagePaths?.[0] || product.imagePath || '';
                 const isSelected = selectedItems.includes(orderItem.id);
                 
                 return (
@@ -550,21 +552,21 @@ const MyOrders = () => {
                     </div>
                     
                     <img
-                      src={imagePathService.getImageUrl(foodItem.imagePath)}
-                      alt={foodItem.name}
+                      src={imagePath ? imagePathService.getImageUrl(imagePath) : 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'}
+                      alt={product.name || 'Product'}
                       className="w-12 h-12 rounded-lg object-cover"
-                      onError={(e) => { e.target.src = '/placeholder-image.jpg'; }}
+                      onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'; }}
                     />
                     
                     <div className="flex-1">
-                      <h4 className="font-medium text-gray-900">{foodItem.name}</h4>
-                      <p className="text-sm text-gray-600">Qty: {orderItem.quantity}</p>
+                      <h4 className="font-medium text-gray-900">{product.name || 'Product'}</h4>
+                      <p className="text-sm text-gray-600">Qty: {orderItem.quantity || 1}</p>
                     </div>
                     
                     <div className="text-right">
-                      <p className="font-semibold text-gray-900">NRs.{foodItem.price?.toFixed(2)}</p>
+                      <p className="font-semibold text-gray-900">NRs.{(product.price || 0).toFixed(2)}</p>
                       <p className="text-sm text-primary-600">
-                        NRs.{(foodItem.price * orderItem.quantity)?.toFixed(2)}
+                        NRs.{((product.price || 0) * (orderItem.quantity || 1)).toFixed(2)}
                       </p>
                     </div>
                   </div>
