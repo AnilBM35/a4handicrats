@@ -35,6 +35,9 @@ const handleResponse = async (response) => {
 export const apiService = {
   async register(userData) {
     console.log('Register request:', userData);
+    if (userData instanceof FormData) {
+      return this.postMultipart('/register', userData);
+    }
     const response = await fetch(`${API_CONFIG.BASE_URL}/register`, {
       method: 'POST',
       headers: API_CONFIG.HEADERS,
@@ -288,21 +291,21 @@ export const apiService = {
   async verifyEsewaPayment(transactionUuid, amount, token = null) {
     const tokenFromStorage = localStorage.getItem('token');
     console.log('Verifying eSewa payment:', { transactionUuid, amount });
-    
+
     if (!transactionUuid || !amount) {
       throw new Error('transactionUuid and amount are required');
     }
-    
+
     const parsedAmount = parseFloat(amount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
       throw new Error('amount must be a valid positive number');
     }
-    
+
     const requestBody = {
       transaction_uuid: transactionUuid,
       amount: parsedAmount
     };
-    
+
     console.log('Sending verification request with body:', requestBody);
     const response = await this.post('/orders/verify-esewa', requestBody, tokenFromStorage);
     console.log('Verification response:', response);
@@ -312,21 +315,21 @@ export const apiService = {
   async cancelOrder(userId, orderIdOrItems, token = null) {
     const tokenFromStorage = localStorage.getItem('token');
     console.log('Cancelling order:', { userId, orderIdOrItems });
-    
+
     if (!userId) {
       throw new Error('userId is required');
     }
-    
+
     if (Array.isArray(orderIdOrItems)) {
       if (orderIdOrItems.length === 0) {
         throw new Error('At least one item must be selected for cancellation');
       }
-      
+
       const requestBody = {
         userId: parseInt(userId, 10),
         orderItemIds: orderIdOrItems.map(id => parseInt(id, 10))
       };
-      
+
       console.log('Sending cancel order items request with body:', requestBody);
       const response = await this.put('/orders/cancel-order-items', requestBody, tokenFromStorage);
       console.log('Cancel order items response:', response);
@@ -336,12 +339,12 @@ export const apiService = {
       if (!orderId) {
         throw new Error('orderId is required');
       }
-      
+
       const requestBody = {
         userId: parseInt(userId, 10),
         orderId: parseInt(orderId, 10)
       };
-      
+
       console.log('Sending cancel order request with body:', requestBody);
       const response = await this.put('/orders/cancel-order', requestBody, tokenFromStorage);
       console.log('Cancel order response:', response);
@@ -352,11 +355,11 @@ export const apiService = {
   async getOrdersByUserId(userId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log('Fetching orders for user:', userId);
-    
+
     if (!userId) {
       throw new Error('userId is required');
     }
-    
+
     const response = await this.get(`/orders/user/${userId}/status`, tokenFromStorage);
     console.log('Orders retrieved:', response);
     return response;
@@ -365,11 +368,11 @@ export const apiService = {
   async getOrdersByChefId(chefId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log('Fetching orders for chef:', chefId);
-    
+
     if (!chefId) {
       throw new Error('chefId is required');
     }
-    
+
     const response = await this.get(`/orders/chef/${chefId}`, tokenFromStorage);
     console.log('Chef orders retrieved:', response);
     return response;
@@ -378,16 +381,16 @@ export const apiService = {
   async updateOrderStatus(orderId, status, userId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log('Updating order status:', { orderId, status, userId });
-    
+
     if (!orderId || !status || !userId) {
       throw new Error('orderId, status, and userId are required');
     }
-    
+
     const requestBody = {
       userId: parseInt(userId, 10),
       status: status
     };
-    
+
     console.log('Sending order status update request with body:', requestBody);
     const response = await this.put(`/orders/${orderId}/status`, requestBody, tokenFromStorage);
     console.log('Order status updated:', response);
@@ -427,15 +430,15 @@ export const apiService = {
   async assignOrderToDelivery(orderId, deliveryId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log('Assigning order to delivery person:', { orderId, deliveryId });
-    
+
     if (!orderId || !deliveryId) {
       throw new Error('orderId and deliveryId are required');
     }
-    
+
     const requestBody = {
       deliveryId: parseInt(deliveryId, 10)
     };
-    
+
     const response = await this.put(`/orders/${orderId}/assign-delivery`, requestBody, tokenFromStorage);
     console.log('Order assignment response:', response);
     return response;
@@ -444,17 +447,17 @@ export const apiService = {
   async updateDeliveryLocation(deliveryId, latitude, longitude, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log('Updating delivery location:', { deliveryId, latitude, longitude });
-    
+
     if (!deliveryId || !latitude || !longitude) {
       throw new Error('deliveryId, latitude, and longitude are required');
     }
-    
+
     const requestBody = {
       latitude: parseFloat(latitude),
       longitude: parseFloat(longitude),
       timestamp: new Date().toISOString()
     };
-    
+
     const response = await this.put(`/delivery/${deliveryId}/location`, requestBody, tokenFromStorage);
     console.log('Location update response:', response);
     return response;
@@ -463,11 +466,11 @@ export const apiService = {
   async getDeliveryLocation(deliveryId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log('Fetching delivery location for:', deliveryId);
-    
+
     if (!deliveryId) {
       throw new Error('deliveryId is required');
     }
-    
+
     const response = await this.get(`/delivery/${deliveryId}/location`, tokenFromStorage);
     console.log('Delivery location response:', response);
     return response;
@@ -486,16 +489,33 @@ export const apiService = {
     return response.data;
   },
 
-  async updateUserProfile(userId, formData, token = null) {
+  async updateUserProfile(userId, data, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     if (!userId) throw new Error('userId is required');
+
     const headers = {
       ...(tokenFromStorage && { Authorization: `Bearer ${tokenFromStorage}` }),
     };
+
+    // If data is not FormData, convert it to handle Multipart requests
+    let body = data;
+    if (!(data instanceof FormData)) {
+      body = new FormData();
+      Object.keys(data).forEach(key => {
+        // Map common frontend fields to backend expected names if different
+        const backendKey = key === 'address' ? 'location' :
+          key === 'phone' ? 'phoneNumber' :
+            key;
+        if (data[key] !== undefined && data[key] !== null) {
+          body.append(backendKey, data[key]);
+        }
+      });
+    }
+
     const response = await fetch(`${API_CONFIG.BASE_URL}/users/${userId}/profile`, {
       method: 'PUT',
       headers,
-      body: formData,
+      body,
     });
     return handleResponse(response);
   },
@@ -535,14 +555,14 @@ export const apiService = {
 
   async addComment(feedId, userId, text, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
-    
+
     console.log(`Adding comment to feedId: ${feedId} with userId: ${userId} and text: ${text}`);
-    
+
     // Send both userId and text in request body as form-encoded data
     const formData = new URLSearchParams();
     formData.append('userId', userId);
     formData.append('text', text);
-    
+
     const response = await fetch(`${API_CONFIG.BASE_URL}/food-feed/${feedId}/comments`, {
       method: 'POST',
       headers: {
@@ -551,13 +571,13 @@ export const apiService = {
       },
       body: formData.toString(),
     });
-    
+
     return handleResponse(response);
   },
 
   async likeProductFeed(feedId, userId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
-    
+
     console.log(`Liking product feed: ${feedId} with userId: ${userId}`);
     // Send userId as query parameter instead of request body
     const result = await this.post(`/food-feed/${feedId}/like?userId=${userId}`, {}, tokenFromStorage);
@@ -650,7 +670,8 @@ export const apiService = {
   async deleteUser(userId, token = null) {
     const tokenFromStorage = localStorage.getItem('token') || token;
     console.log('Deleting user:', userId);
-    const result = await this.delete(`/auth/users/${userId}`, tokenFromStorage);
+    // Fixed endpoint path to match backend AuthRestController @DeleteMapping("/delete/users/{id}")
+    const result = await this.delete(`/delete/users/${userId}`, tokenFromStorage);
     return result;
   },
 
@@ -694,5 +715,82 @@ export const apiService = {
     const tokenFromStorage = localStorage.getItem('token') || token;
     const result = await this.get('/contact/unread/count', tokenFromStorage);
     return result;
+  },
+
+  async getPendingDeliveryUsers(token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    return this.get('/admin/pending-delivery', tokenFromStorage);
+  },
+
+  async approveDeliveryUser(id, token = null) {
+    const tokenFromStorage = localStorage.getItem('token') || token;
+    return this.post(`/admin/approve-delivery/${id}`, {}, tokenFromStorage);
+  },
+  async getAdminBulkRequests() {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/bulk-orders`, {
+      headers: API_CONFIG.HEADERS,
+    });
+    return handleResponse(response);
+  },
+
+  async updateBulkQuote(id, quoteData) {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/bulk-orders/${id}/quote`, {
+      method: 'PUT',
+      headers: API_CONFIG.HEADERS,
+      body: JSON.stringify(quoteData),
+    });
+    return handleResponse(response);
+  },
+
+  async submitBulkRequest(requestData) {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/bulk-orders/request`, {
+      method: 'POST',
+      headers: API_CONFIG.HEADERS,
+      body: JSON.stringify(requestData),
+    });
+    return handleResponse(response);
+  },
+
+  async getMyBulkRequests(userId) {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/bulk-orders/my-requests/${userId}`, {
+      headers: API_CONFIG.HEADERS,
+    });
+    return handleResponse(response);
+  },
+
+  async getChatUnreadCount(bulkOrderId, userId) {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/chat/unread/${bulkOrderId}?userId=${userId}`, {
+      headers: API_CONFIG.HEADERS,
+    });
+    return handleResponse(response);
+  },
+
+  async markChatRead(bulkOrderId, userId) {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/chat/mark-read/${bulkOrderId}?userId=${userId}`, {
+      method: 'POST',
+      headers: API_CONFIG.HEADERS,
+    });
+    return handleResponse(response);
+  },
+
+  // Review APIs
+  async addProductReview(reviewData) {
+    const tokenFromStorage = localStorage.getItem('token');
+    return this.post('/reviews/add', reviewData, tokenFromStorage);
+  },
+
+  async getProductReviews(productId) {
+    const tokenFromStorage = localStorage.getItem('token');
+    return this.get(`/reviews/product/${productId}`, tokenFromStorage);
+  },
+
+  async getAllProductReviews() {
+    const tokenFromStorage = localStorage.getItem('token');
+    return this.get('/reviews/all', tokenFromStorage);
+  },
+
+  async checkUserReviewStatus(userId, productId) {
+    const tokenFromStorage = localStorage.getItem('token');
+    return this.get(`/reviews/status?userId=${userId}&productId=${productId}`, tokenFromStorage);
   },
 };

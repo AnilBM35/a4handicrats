@@ -146,8 +146,14 @@ public class CommentService {
             dto.setUserProfilePicture(null);
         }
         
-        dto.setProductId(comment.getProduct().getId());
-        dto.setProductName(comment.getProduct().getName());
+        if (comment.getProduct() != null) {
+            dto.setProductId(comment.getProduct().getId());
+            dto.setProductName(comment.getProduct().getName());
+        } else {
+            dto.setProductId(-1L);
+            dto.setProductName("Deleted/Archived Product");
+        }
+        
         dto.setParentCommentId(comment.getParentComment() != null ? comment.getParentComment().getId() : null);
         dto.setLikeCount(comment.getLikeCount());
         dto.setCreatedAt(comment.getCreatedAt());

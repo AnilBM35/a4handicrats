@@ -23,7 +23,7 @@ export const AuthProvider = ({ children }) => {
     if (storedUser && storedToken) {
       try {
         const parsedUser = JSON.parse(storedUser);
-        if (parsedUser.role === 'USER' || parsedUser.role === 'CHEF' || parsedUser.role === 'DELIVERY') {
+        if (parsedUser.role === 'USER' || parsedUser.role === 'CHEF' || parsedUser.role === 'DELIVERY' || parsedUser.role === 'ADMIN') {
           setUser(parsedUser);
           setToken(storedToken);
         } else {
@@ -46,14 +46,15 @@ export const AuthProvider = ({ children }) => {
       console.error('Invalid user ID:', userId);
       throw new Error('Invalid user data received from server');
     }
-    
+
     const validUser = {
       id: Number(userId), // Ensure it's stored as a number
       username: userData.username,
       email: userData.email,
       role: userData.role,
       phone: userData.phone,
-      address: userData.location || userData.address || '', 
+      address: userData.location || userData.address || '',
+      profilePicture: userData.profilePicture || userData.imagePath || null,
     };
     setUser(validUser);
     setToken(authToken);

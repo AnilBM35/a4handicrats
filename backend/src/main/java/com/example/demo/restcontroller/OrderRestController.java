@@ -634,15 +634,23 @@ public class OrderRestController {
         if (order.getOrderItems() != null) {
             List<OrderItemResponse> orderItemResponses = order.getOrderItems().stream()
                     .map(item -> {
-                        FoodItem foodItem = foodItemService.findById(item.getFoodItem().getId());
                         FoodItemDto foodItemDto = new FoodItemDto();
-                        if (foodItem != null) {
-                            mapFoodToDto(foodItem, foodItemDto);
+                        
+                        if (item.getFoodItem() != null) {
+                            Long foodId = item.getFoodItem().getId();
+                            FoodItem foodItem = foodItemService.findById(foodId);
+                            if (foodItem != null) {
+                                mapFoodToDto(foodItem, foodItemDto);
+                            } else {
+                                logger.warn("Food item detailed info not found for foodItemId: {}", foodId);
+                                foodItemDto.setId(foodId);
+                                foodItemDto.setName("Unknown (Archived)");
+                            }
                         } else {
-                            logger.warn("Food item not found for foodItemId: {}", item.getFoodItem().getId());
-                            foodItemDto.setId(item.getFoodItem().getId());
-                            foodItemDto.setName("Unknown");
+                            logger.warn("FoodItem association is null for OrderItem ID: {}", item.getId());
+                            foodItemDto.setName("Deleted Product");
                         }
+                        
                         return new OrderItemResponse(item.getId(), foodItemDto, item.getQuantity());
                     })
                     .collect(Collectors.toList());

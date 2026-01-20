@@ -35,11 +35,9 @@ const Header = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <Link to="/" className="flex items-center space-x-2">
-              <Logo />
-            </Link>
+            <Logo />
 
-            
+
 
             {/* Desktop Navigation */}
             <nav className="hidden md:flex items-center space-x-8">
@@ -73,13 +71,6 @@ const Header = () => {
                     >
                       Categories
                     </Link>
-                    <Link
-                      to="/stores"
-                      className="block px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-primary-600"
-                      onClick={() => setIsMenuDropdownOpen(false)}
-                    >
-                      Stores
-                    </Link>
                   </div>
                 )}
               </div>
@@ -96,10 +87,10 @@ const Header = () => {
                 Contact
               </Link>
               <Link
-                to="/offers"
+                to="/bulk-orders"
                 className="text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
               >
-                Offers
+                Bulk Orders
               </Link>
             </nav>
 
@@ -107,7 +98,7 @@ const Header = () => {
             <div className="flex items-center space-x-4">
               {isAuthenticated ? (
                 <>
-                  <button 
+                  <button
                     onClick={() => setIsFavoritesOpen(true)}
                     className="p-2 text-gray-600 hover:text-red-500 transition-colors duration-200 relative"
                     title="Favorites"
@@ -121,25 +112,22 @@ const Header = () => {
                   </button>
                   <CartIcon onClick={handleCartClick} className="relative" />
                   <div className="relative">
-                    <button 
+                    <button
                       onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}
                       className="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-50 transition-colors duration-200"
                     >
-                      <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center overflow-hidden">
+                      <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center overflow-hidden border border-gray-200">
                         {user?.profilePicture ? (
-                          <img 
-                            src={imagePathService.getImageUrl(user.profilePicture)} 
-                            alt={user.username} 
+                          <img
+                            src={imagePathService.getImageUrl(user.profilePicture)}
+                            alt={user.username}
                             className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.target.style.display = 'none';
-                              e.target.nextSibling.style.display = 'flex';
-                            }}
                           />
-                        ) : null}
-                        <span className={`text-blue-700 font-bold text-lg ${user?.profilePicture ? 'hidden' : ''}`}>
-                          {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-4 h-4 text-blue-700" />}
-                        </span>
+                        ) : (
+                          <span className="text-blue-700 font-bold text-lg">
+                            {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-4 h-4 text-blue-700" />}
+                          </span>
+                        )}
                       </div>
                       <span className="text-sm font-medium text-gray-700 hidden lg:block">
                         {user?.username}
@@ -149,10 +137,18 @@ const Header = () => {
                       <div className="absolute top-full right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-100 py-4 px-5 z-50">
                         {/* User Profile Info */}
                         <div className="flex items-center mb-4">
-                          <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-3">
-                            <span className="text-blue-700 font-bold text-lg">
-                              {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-6 h-6 text-blue-700" />}
-                            </span>
+                          <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-3 overflow-hidden border border-gray-200">
+                            {user?.profilePicture ? (
+                              <img
+                                src={imagePathService.getImageUrl(user.profilePicture)}
+                                alt={user.username}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-blue-700 font-bold text-lg">
+                                {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-6 h-6 text-blue-700" />}
+                              </span>
+                            )}
                           </div>
                           <div>
                             <div className="text-gray-900 font-semibold text-base">{user?.username}</div>
@@ -217,8 +213,30 @@ const Header = () => {
 
           {/* Mobile Navigation */}
           {isMenuOpen && (
-            <div className="md:hidden py-4 border-t border-gray-100">
+            <div className="md:hidden py-4 border-t border-gray-100 bg-white">
               <nav className="space-y-2">
+                {isAuthenticated && (
+                  <div className="flex items-center px-4 py-4 mb-2 bg-gray-50 border-b border-gray-100">
+                    <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mr-4 overflow-hidden border border-gray-200">
+                      {user?.profilePicture ? (
+                        <img
+                          src={imagePathService.getImageUrl(user.profilePicture)}
+                          alt={user.username}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-blue-700 font-bold text-xl">
+                          {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-6 h-6 text-blue-700" />}
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-gray-900 font-bold">{user?.username}</div>
+                      <div className="text-gray-500 text-sm">{user?.email}</div>
+                      <div className="text-blue-700 text-xs font-bold uppercase mt-1">{user?.role}</div>
+                    </div>
+                  </div>
+                )}
                 <Link
                   to="/"
                   className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
@@ -241,13 +259,6 @@ const Header = () => {
                   Categories
                 </Link>
                 <Link
-                  to="/stores"
-                  className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  Stores
-                </Link>
-                <Link
                   to="/about"
                   className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
                   onClick={() => setIsMenuOpen(false)}
@@ -262,11 +273,11 @@ const Header = () => {
                   Contact
                 </Link>
                 <Link
-                  to="/offers"
+                  to="/bulk-orders"
                   className="block px-3 py-2 text-gray-700 hover:text-primary-600 font-medium transition-colors duration-200"
                   onClick={() => setIsMenuOpen(false)}
                 >
-                  Offers
+                  Bulk Orders
                 </Link>
                 {isAuthenticated && (
                   <>
@@ -303,9 +314,9 @@ const Header = () => {
         </div>
       </header>
       <CartSidebar /> {/* Render CartSidebar here */}
-      <FavoritesSidebar 
-        isOpen={isFavoritesOpen} 
-        onClose={() => setIsFavoritesOpen(false)} 
+      <FavoritesSidebar
+        isOpen={isFavoritesOpen}
+        onClose={() => setIsFavoritesOpen(false)}
       />
     </>
   );

@@ -7,20 +7,32 @@ import Card from '../ui/Card';
 import imagePathService from '../../services/imageLocation/imagePath';
 
 const CartSidebar = () => {
-  const { 
-    cartItems, 
-    removeFromCart, 
-    updateQuantity, 
-    clearCart, 
-    getTotalPrice, 
-    isCartOpen, 
+  const {
+    cartItems,
+    removeFromCart,
+    updateQuantity,
+    clearCart,
+    getTotalPrice,
+    isCartOpen,
     setIsCartOpen,
+    selectedItems,
+    toggleSelection,
+    selectAll,
+    deselectAll,
     loading,
     error,
+    toast,
   } = useCart();
   const navigate = useNavigate();
 
   const handleCheckout = () => {
+    if (selectedItems.length === 0) {
+      toast.error('Please select atleast one item', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
+      return;
+    }
     setIsCartOpen(false);
     navigate('/checkout');
   };
@@ -43,7 +55,7 @@ const CartSidebar = () => {
   return (
     <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-labelledby="cart-title">
       <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setIsCartOpen(false)} aria-hidden="true" />
-      
+
       <div className="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-xl">
         <div className="flex h-full flex-col">
           {/* Header */}
@@ -87,9 +99,17 @@ const CartSidebar = () => {
             {!loading && cartItems.length > 0 && (
               <div className="space-y-4">
                 {cartItems.map((item) => (
-                  <Card key={item.id} className="p-4 hover:shadow-md transition-shadow duration-200">
+                  <Card key={item.id} className={`p-4 hover:shadow-md transition-shadow duration-200 ${!selectedItems.includes(item.id) ? 'opacity-75 bg-gray-50' : ''}`}>
                     <div className="flex items-start space-x-4">
-                    <img
+                      <div className="flex items-center pt-6">
+                        <input
+                          type="checkbox"
+                          checked={selectedItems.includes(item.id)}
+                          onChange={() => toggleSelection(item.id)}
+                          className="w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-primary-500 cursor-pointer"
+                        />
+                      </div>
+                      <img
                         src={imagePathService.getImageUrl(item.imagePath || item.imageUrl || '/placeholder-image.jpg')}
                         alt={item.name || 'Unknown Item'}
                         className="w-16 h-16 rounded-lg object-cover flex-shrink-0"
@@ -110,7 +130,7 @@ const CartSidebar = () => {
                         </div>
                       </div>
                     </div>
-                    
+
                     <div className="flex items-center justify-between mt-4">
                       <div className="flex items-center space-x-3">
                         <button
@@ -158,15 +178,34 @@ const CartSidebar = () => {
                 <div className="border-t border-gray-200 pt-2">
                   <div className="flex items-center justify-between">
                     <span className="text-lg font-semibold text-gray-900">Total</span>
-                    <span className="text-2xl font-bold text-primary-600">NRs.{(getTotalPrice() + 100).toFixed(2)}</span>
+                    <span className="text-2xl font-bold text-primary-600">
+                      NRs.{(selectedItems.length > 0 ? getTotalPrice() + 100 : 0).toFixed(2)}
+                    </span>
                   </div>
                 </div>
               </div>
-              
+
+              {selectedItems.length < cartItems.length && (
+                <button
+                  onClick={selectAll}
+                  className="text-xs text-primary-600 hover:text-primary-700 font-medium"
+                >
+                  Select All Items
+                </button>
+              )}
+              {selectedItems.length === cartItems.length && cartItems.length > 1 && (
+                <button
+                  onClick={deselectAll}
+                  className="text-xs text-red-600 hover:text-red-700 font-medium"
+                >
+                  Deselect All Items
+                </button>
+              )}
+
               {/* Action Buttons */}
               <div className="space-y-3">
-                <Button 
-                  onClick={handleCheckout} 
+                <Button
+                  onClick={handleCheckout}
                   className="w-full py-3 text-lg font-semibold flex items-center justify-center space-x-2"
                   disabled={loading}
                   aria-label="Proceed to checkout"
@@ -174,9 +213,9 @@ const CartSidebar = () => {
                   <span>Proceed to Checkout</span>
                   <ArrowRight className="w-5 h-5" />
                 </Button>
-                <Button 
-                  onClick={handleClearCart} 
-                  variant="outline" 
+                <Button
+                  onClick={handleClearCart}
+                  variant="outline"
                   className="w-full py-2 text-red-600 border-red-200 hover:bg-red-50"
                   disabled={loading}
                   aria-label="Clear cart"
@@ -184,7 +223,7 @@ const CartSidebar = () => {
                   Clear Cart
                 </Button>
               </div>
-              
+
               {/* Continue Shopping */}
               <button
                 onClick={() => {

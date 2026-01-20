@@ -25,6 +25,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.MediaType;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -36,6 +41,8 @@ import java.util.Random;
 @RestController
 @RequestMapping("/api")
 public class AuthRestController {
+
+    private static final Logger logger = LoggerFactory.getLogger(AuthRestController.class);
 
     @Autowired
     private UserRepository userRepo;
@@ -58,7 +65,7 @@ public class AuthRestController {
     @Autowired
     private UserProfileRepository userProfileRepository;
 
-    @PostMapping("/register")
+    @PostMapping(value = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Transactional
     public ResponseEntity<Map<String, Object>> initiateRegistration(@Valid @RequestBody User user, BindingResult result) {
         Map<String, Object> response = new HashMap<>();
@@ -67,7 +74,30 @@ public class AuthRestController {
             response.put("message", "Invalid input: " + result.getAllErrors());
             return ResponseEntity.badRequest().body(response);
         }
+        return processRegistration(user, null, response);
+    }
 
+    @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public ResponseEntity<Map<String, Object>> initiateRegistrationMultipart(
+            @RequestPart("user") String userJson,
+            @RequestPart(value = "deliveryImage", required = false) MultipartFile deliveryImage) {
+        Map<String, Object> response = new HashMap<>();
+        
+        User user;
+        try {
+            ObjectMapper objectMapper = new ObjectMapper();
+            user = objectMapper.readValue(userJson, User.class);
+        } catch (Exception e) {
+            response.put("status", "error");
+            response.put("message", "Invalid user data format: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        return processRegistration(user, deliveryImage, response);
+    }
+
+    private ResponseEntity<Map<String, Object>> processRegistration(User user, MultipartFile deliveryImage, Map<String, Object> response) {
         Optional<User> existingUser = userRepo.findByEmail(user.getEmail());
         if (existingUser.isPresent()) {
             response.put("status", "error");
@@ -99,15 +129,33 @@ public class AuthRestController {
             }
         }
 
+        String savedImageName = null;
+        if ("DELIVERY".equals(role) && deliveryImage != null && !deliveryImage.isEmpty()) {
+            try {
+                savedImageName = userService.createUserProfileImageOnly(deliveryImage);
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", "Failed to save delivery image: " + e.getMessage());
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+            }
+        }
+
         PendingUser pendingUser = new PendingUser(
             user.getEmail(),
             user.getUsername(),
             DigestUtils.sha3_256Hex(user.getPassword()),
             user.getLocation(),
             user.getPhoneNumber(),
-            role
+            role,
+            savedImageName
         );
         pendingUserRepo.save(pendingUser);
+
+        if ("DELIVERY".equals(role)) {
+            response.put("status", "success");
+            response.put("message", "Registration submitted! Admin will approve your account soon.");
+            return ResponseEntity.ok(response);
+        }
 
         String otpCode = String.format("%06d", new Random().nextInt(999999));
         LocalDateTime now = LocalDateTime.now();
@@ -375,8 +423,16 @@ public class AuthRestController {
         existingUser.setPassword(DigestUtils.sha3_256Hex(user.getPassword()));
         existingUser.setLocation(user.getLocation());
         existingUser.setPhoneNumber(user.getPhoneNumber());
-        String role = user.getRole() != null && user.getRole().equals("CHEF") ? "CHEF" : "USER";
-        existingUser.setRole(role);
+        if (user.getRole() != null) {
+            String upperRole = user.getRole().toUpperCase();
+            if (upperRole.equals("CHEF") || upperRole.equals("ADMIN") || upperRole.equals("DELIVERY")) {
+                existingUser.setRole(upperRole);
+            } else {
+                existingUser.setRole("USER");
+            }
+        } else {
+            existingUser.setRole("USER");
+        }
         userRepo.save(existingUser);
 
         response.put("status", "success");
@@ -401,10 +457,28 @@ public class AuthRestController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
         }
 
-        userRepo.deleteById(id);
-        response.put("status", "success");
-        response.put("message", "User deleted successfully");
-        return ResponseEntity.ok(response);
+        User user = userOptional.get();
+        String email = user.getEmail();
+
+        try {
+            // Delete user profile first if it exists to satisfy foreign key constraint
+            userService.deleteUserProfile(id);
+            
+            // Delete OTP records for this user
+            otpRepo.deleteByEmail(email);
+            
+            // Actually delete the user
+            userRepo.deleteById(id);
+            
+            response.put("status", "success");
+            response.put("message", "User deleted successfully");
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("Error deleting user {}: {}", id, e.getMessage());
+            response.put("status", "error");
+            response.put("message", "Failed to delete user: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
     }
 
     @GetMapping("/test")
@@ -453,6 +527,97 @@ public class AuthRestController {
         } catch (Exception e) {
             response.put("status", "error");
             response.put("message", "Failed to retrieve users: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    @GetMapping("/admin/pending-delivery")
+    public ResponseEntity<Map<String, Object>> getPendingDeliveryUsers() {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            List<PendingUser> pendingDelivery = pendingUserRepo.findAll().stream()
+                    .filter(u -> "DELIVERY".equals(u.getRole()))
+                    .toList();
+            response.put("status", "success");
+            response.put("data", pendingDelivery);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("status", "error");
+            response.put("message", "Failed to fetch pending delivery users: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    @PostMapping("/admin/approve-delivery/{id}")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> approveDeliveryUser(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Optional<PendingUser> pendingOptional = pendingUserRepo.findById(id);
+            if (!pendingOptional.isPresent()) {
+                response.put("status", "error");
+                response.put("message", "Pending user not found.");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+            }
+
+            PendingUser pending = pendingOptional.get();
+            
+            User user = new User();
+            user.setEmail(pending.getEmail());
+            user.setUsername(pending.getUsername());
+            user.setPassword(pending.getPassword());
+            user.setLocation(pending.getLocation());
+            user.setPhoneNumber(pending.getPhoneNumber());
+            user.setRole(pending.getRole());
+            userRepo.save(user);
+
+            // Create UserProfile for the delivery person
+            UserProfile profile = new UserProfile();
+            profile.setUser(user);
+            profile.setProfilePicture(pending.getDeliveryImage());
+            profile.setCoordinate(pending.getLocation());
+            userProfileRepository.save(profile);
+
+            pendingUserRepo.delete(pending);
+            pendingUserRepo.flush();
+
+            // Send approval email
+            try {
+                String loginUrl = "http://localhost:3000/login"; // Replace with actual login URL if needed
+                emailService.sendDeliveryApprovalEmail(user.getEmail(), user.getUsername(), loginUrl);
+            } catch (Exception e) {
+                System.err.println("Failed to send approval email: " + e.getMessage());
+            }
+
+            response.put("status", "success");
+            response.put("message", "Delivery personnel approved successfully.");
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("status", "error");
+            response.put("message", "Failed to approve deliver personnel: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    @DeleteMapping("/admin/pending-users/{id}")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> deletePendingUser(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Optional<PendingUser> pendingOptional = pendingUserRepo.findById(id);
+            if (!pendingOptional.isPresent()) {
+                response.put("status", "error");
+                response.put("message", "Pending user not found.");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+            }
+
+            pendingUserRepo.deleteById(id);
+            response.put("status", "success");
+            response.put("message", "Pending user application rejected/deleted successfully.");
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("status", "error");
+            response.put("message", "Failed to delete pending user: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }

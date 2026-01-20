@@ -17,7 +17,7 @@ const Dashboard = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [updateMessage, setUpdateMessage] = useState('');
-  
+
   // Dynamic data state
   const [orders, setOrders] = useState([]);
   const [homeChefs, setHomeChefs] = useState([]);
@@ -30,7 +30,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  
+
   const [formData, setFormData] = useState({
     username: user?.username || '',
     email: user?.email || '',
@@ -49,7 +49,7 @@ const Dashboard = () => {
         setShowNotifications(false);
       }
     };
-    
+
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showNotifications]);
@@ -65,10 +65,10 @@ const Dashboard = () => {
   // Fetch dynamic data function
   const fetchDashboardData = async () => {
     if (!user?.id) return;
-    
+
     try {
       console.log('🔄 Fetching dashboard data for user:', user.id);
-      
+
       // Fetch latest user profile to ensure we have updated profile picture
       try {
         const latestProfile = await apiService.getUserProfile(user.id);
@@ -92,35 +92,35 @@ const Dashboard = () => {
       } catch (profileError) {
         console.warn('⚠️ Could not fetch latest profile:', profileError);
       }
-      
+
       // Fetch user's orders
       const ordersResponse = await apiService.getOrdersByUserId(user.id);
       const userOrders = ordersResponse?.data || [];
       console.log('📦 Fetched orders:', userOrders.length, userOrders);
       setOrders(userOrders);
-      
+
       // Fetch home chefs
       const chefsData = await apiService.getAllChefs();
       setHomeChefs(chefsData?.slice(0, 3) || []); // Show top 3 chefs
-      
+
       // Calculate stats from orders
       const totalOrders = userOrders.length;
-      const activeOrders = userOrders.filter(order => 
+      const activeOrders = userOrders.filter(order =>
         ['PLACED', 'CONFIRMED', 'PREPARING', 'READY', 'PICKED_UP'].includes(order.status)
       ).length;
       const totalSpent = userOrders
         .filter(order => order.status !== 'CANCELLED') // Exclude cancelled orders from total spent
         .reduce((sum, order) => sum + (order.amount || 0), 0);
-      
+
       setDashboardStats({
         totalOrders,
         activeOrders,
         favorites: homeChefs.length, // You can adjust this based on your favorites logic
         totalSpent
       });
-      
+
       console.log('📊 Dashboard stats:', { totalOrders, activeOrders, totalSpent });
-      
+
     } catch (error) {
       console.error('❌ Error fetching dashboard data:', error);
     }
@@ -133,17 +133,17 @@ const Dashboard = () => {
       await fetchDashboardData();
       setLoading(false);
     };
-    
+
     loadData();
-    
+
     // Also refresh when window gains focus (e.g., coming back from another tab)
     const handleFocus = () => {
       console.log('🔄 Window focused, refreshing dashboard...');
       fetchDashboardData();
     };
-    
+
     window.addEventListener('focus', handleFocus);
-    
+
     return () => {
       window.removeEventListener('focus', handleFocus);
     };
@@ -152,12 +152,12 @@ const Dashboard = () => {
   // Auto-refresh orders and notifications every 30 seconds for real-time updates
   useEffect(() => {
     if (!user?.id) return;
-    
+
     const refreshInterval = setInterval(() => {
       console.log('🔄 Auto-refreshing orders and notifications...');
       fetchDashboardData();
     }, 30000); // Refresh every 30 seconds
-    
+
     return () => clearInterval(refreshInterval);
   }, [user?.id]);
 
@@ -197,7 +197,7 @@ const Dashboard = () => {
         ...prev,
         profilePicture: file
       }));
-      
+
       // Create preview
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -218,15 +218,15 @@ const Dashboard = () => {
       formDataToSend.append('email', formData.email);
       formDataToSend.append('phone', formData.phone);
       formDataToSend.append('address', formData.address);
-      
+
       // Only send coordinate if it's not empty
       if (formData.coordinate && formData.coordinate.trim() !== '') {
         formDataToSend.append('coordinate', formData.coordinate);
       }
       // If empty, just don't send it (optional field)
-      
+
       formDataToSend.append('description', formData.description || '');
-      
+
       if (formData.profilePicture) {
         formDataToSend.append('profilePicture', formData.profilePicture);
       }
@@ -240,17 +240,17 @@ const Dashboard = () => {
           console.log(`  ${pair[0]}: ${pair[1]}`);
         }
       }
-      
+
       const response = await apiService.updateUserProfile(user.id, formDataToSend);
-      
+
       console.log('✅ Profile update response:', response);
-      
+
       if (response.status === 'success') {
         // Force fetch the latest profile data to ensure we have the updated image
         console.log('🔄 Fetching latest profile data...');
         const latestProfile = await apiService.getUserProfile(user.id);
         console.log('📥 Latest profile data:', latestProfile);
-        
+
         // Update user in context with latest data
         const updatedUser = {
           ...user,
@@ -264,20 +264,20 @@ const Dashboard = () => {
           description: latestProfile.description || formData.description,
           profilePicture: latestProfile.profilePicture || response.data?.profilePicture
         };
-        
+
         console.log('💾 Updating user in context and localStorage:', updatedUser);
         setUser(updatedUser);
-        
+
         // Also update localStorage
         localStorage.setItem('user', JSON.stringify(updatedUser));
-        
+
         toast.success('Profile updated successfully!', {
           position: 'top-right',
           autoClose: 2000,
         });
-        
+
         setUpdateMessage('Profile updated successfully!');
-        
+
         // Reload the page to ensure images are refreshed
         setTimeout(() => {
           setIsEditModalOpen(false);
@@ -337,7 +337,7 @@ const Dashboard = () => {
   const notifications = orders
     .filter(order => activeOrderStatuses.includes(order.status))
     .slice(0, 5)
-    .map(order => {
+    .map((order, index) => {
       let statusMessage = '';
       switch (order.status) {
         case 'CONFIRMED':
@@ -361,7 +361,8 @@ const Dashboard = () => {
         message: statusMessage,
         time: formatTime(order.createdAt || order.orderDate),
         status: order.status,
-        read: false
+        read: false,
+        index
       };
     });
 
@@ -431,13 +432,13 @@ const Dashboard = () => {
     statusColor: getStatusColor(order.status),
     date: formatDate(order.createdAt || order.orderDate),
     time: formatTime(order.createdAt || order.orderDate),
-    image: order.orderItems?.[0]?.product?.imagePaths?.[0] 
+    image: order.orderItems?.[0]?.product?.imagePaths?.[0]
       ? imagePathService.getImageUrl(order.orderItems[0].product.imagePaths[0])
-      : order.orderItems?.[0]?.product?.imagePath 
-      ? imagePathService.getImageUrl(order.orderItems[0].product.imagePath)
-      : order.orderItems?.[0]?.foodItem?.imagePath
-      ? imagePathService.getImageUrl(order.orderItems[0].foodItem.imagePath)
-      : 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'
+      : order.orderItems?.[0]?.product?.imagePath
+        ? imagePathService.getImageUrl(order.orderItems[0].product.imagePath)
+        : order.orderItems?.[0]?.foodItem?.imagePath
+          ? imagePathService.getImageUrl(order.orderItems[0].foodItem.imagePath)
+          : 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=150'
   }));
 
   // Format home chefs for favorite restaurants section
@@ -447,7 +448,7 @@ const Dashboard = () => {
     cuisine: chef.description || 'Homemade Specialties',
     rating: 4.7, // You can add rating to chef model later
     deliveryTime: '25-35 min',
-    image: chef.profilePicture 
+    image: chef.profilePicture
       ? imagePathService.getImageUrl(chef.profilePicture)
       : 'https://images.pexels.com/photos/769289/pexels-photo-769289.jpeg?auto=compress&cs=tinysrgb&w=200'
   }));
@@ -466,7 +467,7 @@ const Dashboard = () => {
             </div>
             <div className="flex items-center space-x-4">
               <div className="relative">
-                <button 
+                <button
                   onClick={() => setShowNotifications(!showNotifications)}
                   className="relative p-3 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors duration-200"
                   title="Notifications"
@@ -478,20 +479,20 @@ const Dashboard = () => {
                     </span>
                   )}
                 </button>
-                
+
                 {/* Notifications Dropdown */}
                 {showNotifications && (
                   <div className="notification-dropdown absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 max-h-96 overflow-y-auto">
                     <div className="p-4 border-b border-gray-200 flex items-center justify-between">
                       <h3 className="font-bold text-gray-900">Notifications</h3>
-                      <button 
+                      <button
                         onClick={() => setShowNotifications(false)}
                         className="text-gray-400 hover:text-gray-600"
                       >
                         <X className="w-5 h-5" />
                       </button>
                     </div>
-                    
+
                     {notifications.length === 0 ? (
                       <div className="p-6 text-center text-gray-500">
                         <Bell className="w-12 h-12 mx-auto mb-2 text-gray-300" />
@@ -499,9 +500,9 @@ const Dashboard = () => {
                       </div>
                     ) : (
                       <div className="divide-y divide-gray-100">
-                        {notifications.map((notification) => (
-                          <div 
-                            key={notification.id}
+                        {notifications.map((notification, index) => (
+                          <div
+                            key={`${notification.id}-${index}`}
                             className="p-4 hover:bg-gray-50 cursor-pointer transition-colors"
                             onClick={() => {
                               setShowNotifications(false);
@@ -509,12 +510,11 @@ const Dashboard = () => {
                             }}
                           >
                             <div className="flex items-start space-x-3">
-                              <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${
-                                notification.status === 'DELIVERED' ? 'bg-green-500' :
+                              <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${notification.status === 'DELIVERED' ? 'bg-green-500' :
                                 notification.status === 'CANCELLED' ? 'bg-red-500' :
-                                notification.status === 'CONFIRMED' ? 'bg-blue-500' :
-                                'bg-orange-500'
-                              }`}></div>
+                                  notification.status === 'CONFIRMED' ? 'bg-blue-500' :
+                                    'bg-orange-500'
+                                }`}></div>
                               <div className="flex-1 min-w-0">
                                 <p className="font-semibold text-gray-900 text-sm truncate">
                                   {notification.title}
@@ -531,9 +531,9 @@ const Dashboard = () => {
                         ))}
                       </div>
                     )}
-                    
+
                     <div className="p-3 border-t border-gray-200 text-center">
-                      <button 
+                      <button
                         onClick={() => {
                           setShowNotifications(false);
                           navigate('/my-orders');
@@ -618,62 +618,62 @@ const Dashboard = () => {
                     </div>
                   </div>
                 ) : (
-                  recentOrders.map((order) => (
-                  <Card key={order.id} className="p-6 border border-gray-100" hover>
-                    <div className="flex items-center space-x-4">
-                      <img
-                        src={order.image}
-                        alt="Product"
-                        className="w-20 h-20 rounded-2xl object-cover"
-                      />
-                      <div className="flex-1">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <h3 className="text-lg font-bold text-gray-900">Order #{order.orderNumber}</h3>
-                            <p className="text-gray-600 mb-2 font-medium">{order.items.join(', ')}</p>
-                            <div className="flex items-center space-x-4 text-sm text-gray-500">
-                              <div className="flex items-center space-x-1">
-                                <Calendar className="w-4 h-4" />
-                                <span>{order.date}</span>
-                              </div>
-                              <div className="flex items-center space-x-1">
-                                <Clock className="w-4 h-4" />
-                                <span>{order.time}</span>
+                  recentOrders.map((order, index) => (
+                    <Card key={order.id || index} className="p-6 border border-gray-100" hover>
+                      <div className="flex items-center space-x-4">
+                        <img
+                          src={order.image}
+                          alt="Product"
+                          className="w-20 h-20 rounded-2xl object-cover"
+                        />
+                        <div className="flex-1">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <h3 className="text-lg font-bold text-gray-900">Order #{order.orderNumber}</h3>
+                              <p className="text-gray-600 mb-2 font-medium">{order.items.join(', ')}</p>
+                              <div className="flex items-center space-x-4 text-sm text-gray-500">
+                                <div className="flex items-center space-x-1">
+                                  <Calendar className="w-4 h-4" />
+                                  <span>{order.date}</span>
+                                </div>
+                                <div className="flex items-center space-x-1">
+                                  <Clock className="w-4 h-4" />
+                                  <span>{order.time}</span>
+                                </div>
                               </div>
                             </div>
+                            <div className="text-right">
+                              <p className="text-xl font-bold text-gray-900">NRs.{order.total.toFixed(2)}</p>
+                              <p className="text-xs text-gray-500 mt-1">{order.itemsDetailed.length} item(s)</p>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            <p className="text-xl font-bold text-gray-900">NRs.{order.total.toFixed(2)}</p>
-                            <p className="text-xs text-gray-500 mt-1">{order.itemsDetailed.length} item(s)</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between mt-4">
-                          <Badge variant={order.statusColor}>
-                            {order.status}
-                          </Badge>
-                          <div className="flex space-x-2">
-                            <Button 
-                              size="sm" 
-                              variant="outline"
-                              onClick={() => handleReorder(order)}
-                            >
-                              Reorder
-                            </Button>
-                            {isOrderTrackable(order.status) && (
-                              <Button 
+                          <div className="flex items-center justify-between mt-4">
+                            <Badge variant={order.statusColor}>
+                              {order.status}
+                            </Badge>
+                            <div className="flex space-x-2">
+                              <Button
                                 size="sm"
-                                onClick={() => handleTrackOrder(order.id)}
-                                className="bg-blue-600 hover:bg-blue-700"
+                                variant="outline"
+                                onClick={() => handleReorder(order)}
                               >
-                                <Clock className="w-3 h-3 mr-1" />
-                                Track Order
+                                Reorder
                               </Button>
-                            )}
+                              {isOrderTrackable(order.status) && (
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleTrackOrder(order.id)}
+                                  className="bg-blue-600 hover:bg-blue-700"
+                                >
+                                  <Clock className="w-3 h-3 mr-1" />
+                                  Track Order
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  </Card>
+                    </Card>
                   ))
                 )}
               </div>
@@ -687,18 +687,19 @@ const Dashboard = () => {
               <div className="text-center">
                 <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 overflow-hidden">
                   {user?.profilePicture ? (
-                    <img 
-                      src={imagePathService.getImageUrl(user.profilePicture)} 
+                    <img
+                      src={imagePathService.getImageUrl(user.profilePicture)}
                       alt={user?.username || 'Profile'}
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         console.error('Failed to load profile picture:', user.profilePicture);
                         e.target.style.display = 'none';
-                        e.target.nextSibling.style.display = 'flex';
+                        e.target.nextSibling.classList.remove('hidden');
+                        e.target.nextSibling.classList.add('flex');
                       }}
                     />
                   ) : null}
-                  <User className={`w-12 h-12 text-white ${user?.profilePicture ? 'hidden' : ''}`} />
+                  <User className={`w-12 h-12 text-white ${user?.profilePicture ? 'hidden' : 'flex'}`} />
                 </div>
                 <h3 className="text-xl font-bold text-gray-900">{user?.username || user?.name}</h3>
                 <p className="text-gray-600 mb-2">{user?.email}</p>
@@ -718,100 +719,122 @@ const Dashboard = () => {
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
         title="Edit Profile"
+        maxWidth="max-w-2xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="username" className="block text-sm font-medium text-gray-700">Username</label>
+        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 -m-6 mb-6">
+          <div className="flex items-center space-x-4">
+            <div className="relative group">
+              <div className="w-20 h-20 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center border-2 border-white/30 overflow-hidden">
+                {previewImage ? (
+                  <img src={previewImage} alt="Preview" className="w-full h-full object-cover" />
+                ) : user?.profilePicture ? (
+                  <img src={imagePathService.getImageUrl(user.profilePicture)} alt="Current" className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-10 h-10 text-white/70" />
+                )}
+              </div>
+              <label className="absolute -bottom-2 -right-2 bg-white text-blue-600 p-2 rounded-lg shadow-lg cursor-pointer transform hover:scale-110 transition-transform">
+                <Upload className="w-4 h-4" />
+                <input type="file" className="hidden" onChange={handleFileChange} accept="image/*" />
+              </label>
+            </div>
+            <div className="text-white">
+              <h3 className="text-xl font-bold">{user?.username || 'User Profile'}</h3>
+              <p className="text-blue-100 text-sm">Update your information below</p>
+            </div>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Input
-              type="text"
-              id="username"
+              label="Username"
               name="username"
               value={formData.username}
               onChange={handleInputChange}
-              className="mt-1"
+              required
+              className="bg-gray-50 border-gray-100"
             />
-          </div>
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700">Email</label>
             <Input
-              type="email"
-              id="email"
+              label="Email Address"
               name="email"
+              type="email"
               value={formData.email}
               onChange={handleInputChange}
-              className="mt-1"
+              required
+              className="bg-gray-50 border-gray-100"
             />
           </div>
-          <div>
-            <label htmlFor="phone" className="block text-sm font-medium text-gray-700">Phone</label>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Input
-              type="tel"
-              id="phone"
+              label="Phone Number"
               name="phone"
               value={formData.phone}
               onChange={handleInputChange}
-              className="mt-1"
+              className="bg-gray-50 border-gray-100"
             />
-          </div>
-          <div>
-            <label htmlFor="address" className="block text-sm font-medium text-gray-700">Address</label>
             <Input
-              type="text"
-              id="address"
-              name="address"
-              value={formData.address}
-              onChange={handleInputChange}
-              className="mt-1"
-            />
-          </div>
-          <div>
-            <label htmlFor="coordinate" className="block text-sm font-medium text-gray-700">Coordinates</label>
-            <Input
-              type="text"
-              id="coordinate"
+              label="Coordinates"
               name="coordinate"
               value={formData.coordinate}
               onChange={handleInputChange}
               placeholder="e.g. 27.7172, 85.3240"
-              className="mt-1"
+              className="bg-gray-50 border-gray-100"
             />
           </div>
+
+          <Input
+            label="Home Address"
+            name="address"
+            value={formData.address}
+            onChange={handleInputChange}
+            className="bg-gray-50 border-gray-100"
+          />
+
           <div>
-            <label htmlFor="description" className="block text-sm font-medium text-gray-700">Description</label>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">About You</label>
             <textarea
-              id="description"
               name="description"
               value={formData.description}
               onChange={handleInputChange}
               rows={3}
               placeholder="Tell us about yourself..."
-                                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all resize-none font-sans"
             />
           </div>
-           <div>
-             <label htmlFor="profilePicture" className="block text-sm font-medium text-gray-700">Profile Picture</label>
-            <Input
-              type="file"
-              id="profilePicture"
-              name="profilePicture"
-              onChange={handleFileChange}
-              className="mt-1"
-            />
-            {previewImage && (
-              <img src={previewImage} alt="Preview" className="mt-2 w-24 h-24 rounded-full object-cover" />
-            )}
-          </div>
-          <div className="flex justify-end space-x-2">
-            <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={isUpdating}>
-              {isUpdating ? 'Updating...' : 'Save Changes'}
+
+          {updateMessage && (
+            <div className={`p-4 rounded-xl text-sm font-medium ${updateMessage.includes('success') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
+              }`}>
+              {updateMessage}
+            </div>
+          )}
+
+          <div className="flex gap-4 pt-4 border-t border-gray-100">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setIsEditModalOpen(false)}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isUpdating}
+              className="flex-1 relative overflow-hidden group"
+            >
+              <span className={`flex items-center justify-center ${isUpdating ? 'opacity-0' : 'opacity-100'}`}>
+                {isUpdating ? 'Updating...' : 'Save Changes'}
+              </span>
+              {isUpdating && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <RefreshCw className="w-5 h-5 animate-spin" />
+                </div>
+              )}
             </Button>
           </div>
-          {updateMessage && (
-            <p className={`text-center ${updateMessage.includes('successfully') ? 'text-blue-600' : 'text-red-600'}`}>
-              {updateMessage}
-            </p>
-          )}
         </form>
       </Modal>
     </div>

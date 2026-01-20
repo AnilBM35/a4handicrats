@@ -8,59 +8,58 @@ const ForgotPassword = () => {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
-    const navigate = useNavigate();
+  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
-      e.preventDefault();
-      setIsLoading(true);
-      setError(null);
+    e.preventDefault();
+    setIsLoading(true);
+    setError(null);
 
-      try {
-        const result = await apiService.forgotPassword(email);
-        // Store email in localStorage for the reset password page
-        localStorage.setItem('resetEmail', email);
-        toast.success('OTP sent to your email! Please check your inbox.', {
-          position: 'top-right',
-          autoClose: 3000,
-        });
-        navigate('/reset-password');
-      } catch (err) {
-        const errorMsg = err.message || 'Failed to send reset link. Please try again.';
-        setError(errorMsg);
-        toast.error(errorMsg, {
-          position: 'top-right',
-          autoClose: 3000,
-        });
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    try {
+      const result = await apiService.forgotPassword(email);
+      // Store email in localStorage for the reset password page
+      localStorage.setItem('resetEmail', email);
+      toast.success('OTP sent to your email! Please check your inbox.', {
+        position: 'top-right',
+        autoClose: 3000,
+      });
+      navigate('/reset-password');
+    } catch (err) {
+      const errorMsg = err.message || 'Failed to send reset link. Please try again.';
+      setError(errorMsg);
+      toast.error(errorMsg, {
+        position: 'top-right',
+        autoClose: 3000,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-6">
         <div className="text-center">
-          <div className="mb-6">
-            <div className="w-24 h-24 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center mx-auto relative">
-              <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center">
-                <span className="text-white font-bold text-xl">🌵</span>
-              </div>
-              <div className="absolute -top-2 -right-2 w-6 h-6 bg-yellow-400 rounded-full flex items-center justify-center">
-                <span className="text-white text-xs font-bold">?</span>
-              </div>
+          <div className="mb-6 flex justify-center">
+            <div className="w-24 h-24 bg-[#E8F1FF] rounded-full flex items-center justify-center p-4">
+              <img
+                src="/logo.png"
+                alt="Logo"
+                className="w-16 h-16 object-contain"
+              />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-gray-900 mb-2">Forgot Password?</h2>
           <p className="text-gray-600">Enter your registered email<br />below to reset your password</p>
         </div>
-        
+
         <div className="bg-white rounded-lg shadow-lg p-8">
           {error && (
             <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4" role="alert">
               {error}
             </div>
           )}
-          
+
           <div className="space-y-6">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">

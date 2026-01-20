@@ -11,13 +11,33 @@ import Banner from '../components/ui/Banner';
 import imagePathService from '../services/imageLocation/imagePath';
 import CryptoJS from 'crypto-js';
 import { toast } from 'react-toastify';
+import { apiService } from '../api/apiService';
 
 const Checkout = () => {
-  const { cartItems, getTotalPrice, clearCart } = useCart();
+  const { getSelectedCartItems, getTotalPrice, clearCart } = useCart();
+  const location = useLocation();
+  const { bulkOrder } = location.state || {};
+
+  // If bulkOrder exists, construct a compatible item object
+  const bulkOrderItems = bulkOrder ? [{
+    id: bulkOrder.product.id,
+    name: bulkOrder.product.name,
+    price: bulkOrder.quotedUnitPrice,
+    quantity: bulkOrder.quantity,
+    imagePath: bulkOrder.product.imagePath,
+    // Add other necessary fields to match cart item structure
+    foodId: bulkOrder.product.id
+  }] : [];
+
+  const selectedItems = bulkOrder ? bulkOrderItems : getSelectedCartItems;
+
+  const deliveryFee = 100;
+  const subtotal = bulkOrder ? (bulkOrder.quotedUnitPrice * bulkOrder.quantity) : getTotalPrice();
+  const total = Math.round((subtotal + deliveryFee) * 100) / 100;
+
   const { createOrder, verifyEsewaPayment, loading, error } = useOrders();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
 
   const [banner, setBanner] = useState({ show: false, type: '', message: '' });
   const [formData, setFormData] = useState({
@@ -29,18 +49,15 @@ const Checkout = () => {
   });
   const [deliveryCoordinates, setDeliveryCoordinates] = useState('[27.7172, 85.3240]');
 
-  // Debug cart items on mount
+  // Debug selected items on mount
   useEffect(() => {
     console.log('=== CHECKOUT PAGE LOADED ===');
-    console.log('Cart items:', cartItems);
-    console.log('Cart items count:', cartItems.length);
-    if (cartItems.length > 0) {
-      console.log('First cart item structure:', cartItems[0]);
-      console.log('First cart item keys:', Object.keys(cartItems[0]));
-      console.log('First cart item foodId:', cartItems[0].foodId);
-      console.log('First cart item id:', cartItems[0].id);
+    console.log('Selected items:', selectedItems);
+    console.log('Selected items count:', selectedItems.length);
+    if (selectedItems.length > 0) {
+      console.log('First selected item structure:', selectedItems[0]);
     }
-  }, [cartItems]);
+  }, [selectedItems]);
 
   // Authentication guard
   useEffect(() => {
@@ -76,12 +93,13 @@ const Checkout = () => {
   }, [user, location]);
 
   useEffect(() => {
-    if (!cartItems.length) {
-      setBanner({ show: true, type: 'error', message: 'Your cart is empty. Please add items before checking out.' });
-    } else {
-      setBanner(prev => ({ ...prev, show: false }));
+    const hasItems = selectedItems.length > 0;
+    if (!hasItems && !banner.show) {
+      setBanner({ show: true, type: 'error', message: 'No items selected for checkout. Please select items from your cart.' });
+    } else if (hasItems && banner.show && banner.type === 'error' && banner.message.includes('No items selected')) {
+      setBanner({ show: false, type: '', message: '' });
     }
-  }, [cartItems]);
+  }, [selectedItems.length]); // Only depend on length, not the array reference
 
   const showBanner = (type, message) => {
     setBanner({ show: true, type, message });
@@ -121,7 +139,7 @@ const Checkout = () => {
       return;
     }
 
-    const totalAmount = Math.round((getTotalPrice() + 100) * 100) / 100;
+    const totalAmount = Math.round((subtotal + deliveryFee) * 100) / 100;
     const transactionUuid = generateTransactionUuid();
     const productCode = 'EPAYTEST';
     const secretKey = '8gBm/:&EnhH.1/q';
@@ -154,7 +172,7 @@ const Checkout = () => {
     addInput('failure_url', 'http://localhost:3000/payment-failure');
     addInput('signed_field_names', signedFieldNames);
     addInput('signature', signature);
-    
+
     console.log('eSewa Payment Data:');
     console.log('Total Amount:', totalAmount);
     console.log('Transaction UUID:', transactionUuid);
@@ -169,20 +187,20 @@ const Checkout = () => {
     try {
       console.log('=== handleEsewaPayment ===');
       console.log('User:', user);
-      console.log('Cart items for order:', cartItems);
-      
+      console.log('Selected items for order:', selectedItems);
+
       if (!user || !user.id) {
         showBanner('error', 'You must be logged in to place an order');
         return;
       }
-      
+
       const orderData = {
         userId: user.id,
-        items: cartItems.map(item => {
+        items: selectedItems.map(item => {
           const productId = item.foodId || item.id;
-          console.log('Mapping cart item:', { 
-            foodId: item.foodId, 
-            id: item.id, 
+          console.log('Mapping cart item:', {
+            foodId: item.foodId,
+            id: item.id,
             productId,
             name: item.name,
             quantity: item.quantity
@@ -214,37 +232,35 @@ const Checkout = () => {
     }
   };
 
-
-
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.phone || !formData.address) {
       showBanner('error', 'Please fill in all required fields');
       return;
     }
-    if (cartItems.length === 0) {
-      showBanner('error', 'Your cart is empty');
+    if (selectedItems.length === 0) {
+      showBanner('error', 'No items selected for checkout');
       return;
     }
 
     try {
-      const totalAmount = Math.round((getTotalPrice() + 100) * 100) / 100;
+      const totalAmount = Math.round((subtotal + deliveryFee) * 100) / 100;
       console.log('=== handlePlaceOrder (Cash on Delivery) ===');
       console.log('User:', user);
-      console.log('Cart items for order:', cartItems);
-      
+      console.log('Selected items for order:', selectedItems);
+
       if (!user || !user.id) {
         showBanner('error', 'You must be logged in to place an order');
         return;
       }
-      
+
       const orderData = {
         userId: user.id,
-        items: cartItems.map(item => {
+        items: selectedItems.map(item => {
           const productId = item.foodId || item.id;
-          console.log('Mapping cart item:', { 
-            foodId: item.foodId, 
-            id: item.id, 
+          console.log('Mapping cart item:', {
+            foodId: item.foodId,
+            id: item.id,
             productId,
             name: item.name,
             quantity: item.quantity
@@ -267,39 +283,37 @@ const Checkout = () => {
       console.log('Order data being sent:', orderData);
       console.log('Order data items:', orderData.items);
       const order = await createOrder(orderData);
-      try {
-        await clearCart();
-      } catch (cartError) {
-        console.warn('Failed to clear cart:', cartError);
-        // Continue with success flow even if cart clearing fails
+      if (!bulkOrder) {
+        try {
+          await clearCart();
+        } catch (cartError) {
+          console.warn('Failed to clear cart:', cartError);
+          // Continue with success flow even if cart clearing fails
+        }
       }
-      
+
       // Redirect to order success page with order details
-      navigate('/order-success', { 
-        state: { 
+      navigate('/order-success', {
+        state: {
           orderData: {
             id: order.id,
             amount: order.amount,
             deliveryLocation: order.deliveryLocation,
             paymentMethod: order.paymentMethod
           }
-        } 
+        }
       });
     } catch (err) {
       showBanner('error', err.message || 'Failed to place order. Please try again.');
     }
   };
 
-  const deliveryFee = 100;
-  const subtotal = getTotalPrice();
-  const total = Math.round((subtotal + deliveryFee) * 100) / 100;
-
-  if (banner.show && banner.type === 'error' && !cartItems.length) {
+  if (banner.show && banner.type === 'error' && !selectedItems.length) {
     return (
       <div className="min-h-screen bg-gray-50 py-8 flex items-center justify-center">
         <Card className="p-6 text-center">
           <p className="text-red-600 mb-4">{banner.message}</p>
-          <Button onClick={() => navigate('/products')}>Go to Menu</Button>
+          <Button onClick={() => navigate('/products')}>Go back to Shop</Button>
         </Card>
       </div>
     );
@@ -395,6 +409,7 @@ const Checkout = () => {
                     <span className="ml-3 font-medium text-gray-900">{method.label}</span>
                   </label>
                 ))}
+
                 {formData.paymentMethod === 'ESEWA' && (
                   <div className="mt-4">
                     <Button onClick={handleEsewaPayment} disabled={loading} className="w-full py-3">
@@ -410,7 +425,7 @@ const Checkout = () => {
             <Card className="p-6">
               <h2 className="text-xl font-bold text-gray-900 mb-6">Order Summary</h2>
               <div className="space-y-4">
-                {cartItems.map((item) => (
+                {selectedItems.map((item) => (
                   <div key={item.id} className="flex items-center space-x-3">
                     <img
                       src={imagePathService.getImageUrl(item.imagePath || item.imageUrl)}
@@ -456,7 +471,7 @@ const Checkout = () => {
               <Button
                 onClick={handlePlaceOrder}
                 className="w-full py-4 text-lg font-semibold"
-                disabled={loading || !cartItems.length}
+                disabled={loading || !selectedItems.length}
               >
                 {loading ? 'Placing Order...' : `Place Order - NRs.${total.toFixed(2)}`}
               </Button>

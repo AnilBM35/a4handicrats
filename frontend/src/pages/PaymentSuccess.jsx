@@ -8,6 +8,7 @@ import { apiService } from '../api/apiService';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import Banner from '../components/ui/Banner';
+import ReviewModal from '../components/ui/ReviewModal';
 
 const PaymentSuccess = () => {
   const { clearCart } = useCart();
@@ -19,30 +20,31 @@ const PaymentSuccess = () => {
   const [banner, setBanner] = useState({ show: false, type: '', message: '' });
   const [orderDetails, setOrderDetails] = useState(null);
   const [isProcessing, setIsProcessing] = useState(true);
+  const [showReviewModal, setShowReviewModal] = useState(false);
   const hasProcessed = useRef(false);
   const isMounted = useRef(true);
-  
+
   // Track processing state changes
   useEffect(() => {
     console.log('isProcessing state changed to:', isProcessing);
   }, [isProcessing]);
-  
+
   // Store functions in refs to avoid dependency issues
   const verifyEsewaPaymentRef = useRef(verifyEsewaPayment);
   const clearCartRef = useRef(clearCart);
-  
+
   // Update refs when functions change
   useEffect(() => {
     verifyEsewaPaymentRef.current = verifyEsewaPayment;
     clearCartRef.current = clearCart;
   }, [verifyEsewaPayment, clearCart]);
-  
+
   // Cleanup on unmount
   useEffect(() => {
     // Reset processing flags on mount
     hasProcessed.current = false;
     isMounted.current = true;
-    
+
     return () => {
       isMounted.current = false;
     };
@@ -53,13 +55,13 @@ const PaymentSuccess = () => {
     console.log('hasProcessed.current:', hasProcessed.current);
     console.log('isProcessing:', isProcessing);
     console.log('location.search:', location.search);
-    
+
     // Prevent multiple executions
     if (hasProcessed.current || isProcessing === false) {
       console.log('Skipping processing - already processed or not processing');
       return;
     }
-    
+
     // Only process if there's a search parameter
     if (!location.search) {
       console.log('No search parameters, setting processing to false');
@@ -68,16 +70,16 @@ const PaymentSuccess = () => {
       }
       return;
     }
-    
+
     console.log('Starting payment processing...');
     hasProcessed.current = true;
-    
+
     // Add timeout to prevent infinite processing
     const timeoutId = setTimeout(async () => {
       if (isMounted.current && isProcessing) {
         // Check for recent orders as fallback
         const recentOrder = await checkForRecentOrders();
-        
+
         if (recentOrder) {
           if (isMounted.current) {
             setOrderDetails(recentOrder);
@@ -97,7 +99,7 @@ const PaymentSuccess = () => {
         }
       }
     }, 30000); // 30 second timeout
-    
+
     const handlePaymentSuccess = async () => {
       console.log('=== Payment Success Processing Started ===');
       console.log('Full URL:', window.location.href);
@@ -119,9 +121,9 @@ const PaymentSuccess = () => {
           // Check for alternative field names that eSewa might use
           const transactionUuid = paymentData.transaction_uuid || paymentData.transactionUuid || paymentData.txn_uuid || paymentData.transaction_id;
           const totalAmount = paymentData.total_amount || paymentData.totalAmount || paymentData.amount || paymentData.paid_amount;
-          
+
           console.log('Extracted values:', { transactionUuid, totalAmount, status: paymentData.status });
-          
+
           if (!transactionUuid || !totalAmount) {
             throw new Error(`Missing transaction_uuid or total_amount in eSewa response. Available fields: ${Object.keys(paymentData).join(', ')}`);
           }
@@ -129,20 +131,20 @@ const PaymentSuccess = () => {
           if (paymentData.status === 'COMPLETE') {
             console.log('Payment status is COMPLETE, proceeding with verification...');
             const amount = parseFloat(totalAmount);
-            
+
             // Validate that we have valid values
             if (!transactionUuid || isNaN(amount) || amount <= 0) {
               throw new Error(`Invalid payment data: transactionUuid=${transactionUuid}, amount=${amount}`);
             }
-            
+
             console.log('Calling verifyEsewaPayment with:', { transactionUuid, amount });
-            
+
             // Add timeout to verification call
             const verificationPromise = verifyEsewaPaymentRef.current(transactionUuid, amount);
-            const timeoutPromise = new Promise((_, reject) => 
+            const timeoutPromise = new Promise((_, reject) =>
               setTimeout(() => reject(new Error('Verification timeout')), 15000)
             );
-            
+
             const verificationResponse = await Promise.race([verificationPromise, timeoutPromise]);
             console.log('Verification response received:', verificationResponse);
             console.log('Verification response type:', typeof verificationResponse);
@@ -168,7 +170,7 @@ const PaymentSuccess = () => {
                 console.warn('Failed to clear cart:', cartError);
                 // Continue with success flow even if cart clearing fails
               }
-              
+
               // Set order details for display
               if (isMounted.current) {
                 console.log('Setting order details and showing success...');
@@ -176,6 +178,7 @@ const PaymentSuccess = () => {
                 showBanner('success', 'Payment successful! Your order has been confirmed.');
                 console.log('About to set isProcessing to false...');
                 setIsProcessing(false);
+                setShowReviewModal(true);
                 console.log('isProcessing set to false');
               } else {
                 console.log('Component not mounted, skipping state updates');
@@ -197,14 +200,14 @@ const PaymentSuccess = () => {
         } catch (err) {
           console.error('Error in payment processing:', err);
           let errorMessage = 'Failed to process payment response: ' + err.message;
-          
+
           // Provide more specific error messages
           if (err.message.includes('transactionUuid and amount are required')) {
             errorMessage = 'Payment verification failed: Invalid payment data received from eSewa. Please contact support.';
           } else if (err.message.includes('Missing transaction_uuid')) {
             errorMessage = 'Payment verification failed: Incomplete payment data received. Please contact support.';
           }
-          
+
           if (isMounted.current) {
             showBanner('error', errorMessage);
             setIsProcessing(false);
@@ -224,14 +227,14 @@ const PaymentSuccess = () => {
           setIsProcessing(false);
         }
       }
-      
+
       // Clear timeout since processing is complete
       clearTimeout(timeoutId);
     };
 
     console.log('Calling handlePaymentSuccess...');
     handlePaymentSuccess();
-    
+
     // Cleanup function
     return () => {
       console.log('Cleanup function called');
@@ -273,7 +276,7 @@ const PaymentSuccess = () => {
           const diffInMinutes = (now - orderDate) / (1000 * 60);
           return diffInMinutes < 10; // Orders from last 10 minutes
         });
-        
+
         if (recentOrders.length > 0) {
           return recentOrders[0]; // Return the most recent order
         }
@@ -292,14 +295,14 @@ const PaymentSuccess = () => {
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4"></div>
           <h2 className="text-xl font-semibold text-gray-900 mb-2">Processing Payment</h2>
           <p className="text-gray-600 mb-4">Please wait while we verify your payment...</p>
-          
+
           {/* Debug info */}
           <div className="mt-2 text-xs text-gray-500">
             Processing: {isProcessing.toString()}
           </div>
-          
+
           {/* Temporary debug button */}
-          <Button 
+          <Button
             onClick={async () => {
               console.log('Manual continue clicked');
               const recentOrder = await checkForRecentOrders();
@@ -321,6 +324,18 @@ const PaymentSuccess = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
+      {showReviewModal && orderDetails && (
+        <ReviewModal
+          isOpen={showReviewModal}
+          onClose={() => setShowReviewModal(false)}
+          userId={user?.id}
+          products={orderDetails.orderItems.map(item => ({
+            id: item.foodItem.id,
+            name: item.foodItem.name,
+            imagePath: item.foodItem.imagePath
+          }))}
+        />
+      )}
       {banner.show && (
         <Banner
           type={banner.type}
@@ -391,7 +406,7 @@ const PaymentSuccess = () => {
               <ShoppingBag className="w-5 h-5 mr-2" />
               Track My Order
             </Button>
-            
+
             <div className="grid grid-cols-2 gap-4">
               <Button
                 onClick={handleContinueShopping}
@@ -416,7 +431,7 @@ const PaymentSuccess = () => {
           {/* Additional Info */}
           <div className="mt-8 pt-6 border-t border-gray-200">
             <p className="text-sm text-gray-500">
-              You will receive an SMS confirmation shortly. 
+              You will receive an SMS confirmation shortly.
               If you have any questions, please contact our support team.
             </p>
           </div>

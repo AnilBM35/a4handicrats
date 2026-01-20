@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageCircle, ThumbsUp, Reply, Edit2, Trash2, Send, X } from 'lucide-react';
+import { MessageCircle, ThumbsUp, Reply, Edit2, Trash2, Send, X, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { apiService } from '../../api/apiService';
 import { toast } from 'react-toastify';
@@ -155,9 +155,9 @@ const CommentSection = ({ productId }) => {
             <div className="flex items-center space-x-3">
               <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-full flex items-center justify-center overflow-hidden">
                 {comment.userProfilePicture ? (
-                  <img 
-                    src={imagePathService.getImageUrl(comment.userProfilePicture)} 
-                    alt={comment.username} 
+                  <img
+                    src={imagePathService.getImageUrl(comment.userProfilePicture)}
+                    alt={comment.username}
                     className="w-full h-full object-cover"
                     onError={(e) => {
                       e.target.style.display = 'none';
@@ -216,9 +216,9 @@ const CommentSection = ({ productId }) => {
                 <Button size="sm" onClick={() => handleEditComment(comment.id)}>
                   Save
                 </Button>
-                <Button 
-                  size="sm" 
-                  variant="outline" 
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={() => {
                     setEditingComment(null);
                     setEditText('');
@@ -236,14 +236,13 @@ const CommentSection = ({ productId }) => {
           <div className="flex items-center space-x-4 text-sm">
             <button
               onClick={() => handleToggleLike(comment.id)}
-              className={`flex items-center space-x-1 transition-colors ${
-                comment.isLikedByCurrentUser
-                  ? 'text-blue-600'
-                  : 'text-gray-500 hover:text-blue-600'
-              }`}
+              className={`flex items-center space-x-1 transition-colors ${comment.isLikedByCurrentUser
+                ? 'text-blue-600'
+                : 'text-gray-500 hover:text-blue-600'
+                }`}
             >
-              <ThumbsUp 
-                className={`w-4 h-4 ${comment.isLikedByCurrentUser ? 'fill-blue-600' : ''}`} 
+              <ThumbsUp
+                className={`w-4 h-4 ${comment.isLikedByCurrentUser ? 'fill-blue-600' : ''}`}
               />
               <span>{comment.likeCount || 0}</span>
             </button>
@@ -314,21 +313,36 @@ const CommentSection = ({ productId }) => {
 
       {/* Add Comment Form */}
       {isAuthenticated ? (
-        <div className="mb-6">
-          <textarea
-            value={newComment}
-            onChange={(e) => setNewComment(e.target.value)}
-            placeholder="Share your thoughts..."
-            className="w-full p-4 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            rows="3"
-            dir="ltr"
-            style={{ direction: 'ltr', textAlign: 'left' }}
-          />
-          <div className="mt-2">
-            <Button onClick={handleAddComment}>
-              <Send className="w-4 h-4 mr-2" />
-              Post Comment
-            </Button>
+        <div className="mb-6 flex space-x-4">
+          <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
+            {user?.profilePicture ? (
+              <img
+                src={imagePathService.getImageUrl(user.profilePicture)}
+                alt={user?.username}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-white font-bold">
+                {user?.username ? user.username.charAt(0).toUpperCase() : <User className="w-5 h-5 text-white" />}
+              </span>
+            )}
+          </div>
+          <div className="flex-1">
+            <textarea
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              placeholder="Share your thoughts..."
+              className="w-full p-4 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              rows="3"
+              dir="ltr"
+              style={{ direction: 'ltr', textAlign: 'left' }}
+            />
+            <div className="mt-2 text-right">
+              <Button onClick={handleAddComment}>
+                <Send className="w-4 h-4 mr-2" />
+                Post Comment
+              </Button>
+            </div>
           </div>
         </div>
       ) : (

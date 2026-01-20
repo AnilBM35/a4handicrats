@@ -194,14 +194,11 @@ public class UserRestController {
             @RequestParam(name = "location", required = false) String location,
             @RequestParam(name = "phoneNumber", required = false) String phoneNumber,
             @RequestParam(name = "coordinate", required = false) String coordinate,
-            @RequestParam(name = "description", required = false) String description) {
-        logger.info("Received request to update profile for userId={}, profilePicture={}", userId, 
-                    profilePicture != null ? profilePicture.getOriginalFilename() : "null");
-        logger.debug("ProfilePicture state: isNull={}, isEmpty={}, size={}", 
-                     profilePicture == null, profilePicture != null && profilePicture.isEmpty(), 
-                     profilePicture != null ? profilePicture.getSize() : -1);
+            @RequestParam(name = "description", required = false) String description,
+            @RequestParam(name = "role", required = false) String role) {
+        logger.info("Received request to update profile for userId={}, role={}", userId, role);
         try {
-            UserProfile updatedProfile = userService.updateUserProfile(userId, profilePicture, email, username, location, phoneNumber, coordinate, description);
+            UserProfile updatedProfile = userService.updateUserProfile(userId, profilePicture, email, username, location, phoneNumber, coordinate, description, role);
             User user = updatedProfile.getUser();
             UserDto responseDto = new UserDto();
             responseDto.setId(user.getId());

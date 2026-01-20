@@ -126,9 +126,9 @@ const MapAutoFocus = ({ deliveryLocation, customerLocation }) => {
       // Create bounds that include both locations
       const bounds = L.latLngBounds([deliveryLocation, customerLocation]);
       // Fit map to show both points with padding
-      map.fitBounds(bounds, { 
+      map.fitBounds(bounds, {
         padding: [50, 50],
-        maxZoom: 15 
+        maxZoom: 15
       });
     } else if (deliveryLocation) {
       // If only delivery location, center on it
@@ -156,9 +156,9 @@ const MapControls = ({ onRotateLeft, onRotateRight, onResetRotation, onFocusDeli
         <button className="map-control-btn" onClick={onFocusDelivery} title="Focus on Delivery">
           🚚
         </button>
-        <button 
-          className={`map-control-btn ${autoFocusEnabled ? 'auto-focus-active' : ''}`} 
-          onClick={onAutoFocus} 
+        <button
+          className={`map-control-btn ${autoFocusEnabled ? 'auto-focus-active' : ''}`}
+          onClick={onAutoFocus}
           title={autoFocusEnabled ? "Disable Auto Focus" : "Enable Auto Focus"}
         >
           👁
@@ -210,7 +210,7 @@ const RoutingControl = ({ deliveryLocation, customerLocation, onRouteFound }) =>
       router: L.Routing.osrmv1({
         serviceUrl: 'https://router.project-osrm.org/route/v1'
       })
-    }).on('routesfound', function(e) {
+    }).on('routesfound', function (e) {
       const routes = e.routes;
       if (routes.length > 0) {
         const route = routes[0]; // Shortest path
@@ -352,8 +352,8 @@ const DeliveryDashboard = () => {
           })
         );
         // Filter out cancelled orders and orders with cancelled payment
-        const filteredOrders = ordersWithCustomerData.filter(order => 
-          order.status !== 'CANCELLED' && 
+        const filteredOrders = ordersWithCustomerData.filter(order =>
+          order.status !== 'CANCELLED' &&
           order.paymentStatus !== 'CANCELLED'
         );
         setReadyOrders(filteredOrders);
@@ -389,8 +389,8 @@ const DeliveryDashboard = () => {
             })
           );
           // Filter out cancelled orders and orders with cancelled payment
-          const filteredOrders = ordersWithCustomerData.filter(order => 
-            order.status !== 'CANCELLED' && 
+          const filteredOrders = ordersWithCustomerData.filter(order =>
+            order.status !== 'CANCELLED' &&
             order.paymentStatus !== 'CANCELLED'
           );
           setActiveOrders(filteredOrders);
@@ -427,8 +427,8 @@ const DeliveryDashboard = () => {
           })
         );
         // Filter out cancelled orders and orders with cancelled payment
-        const filteredOrders = ordersWithCustomerData.filter(order => 
-          order.status !== 'CANCELLED' && 
+        const filteredOrders = ordersWithCustomerData.filter(order =>
+          order.status !== 'CANCELLED' &&
           order.paymentStatus !== 'CANCELLED'
         );
         setDeliveredOrders(filteredOrders);
@@ -491,24 +491,24 @@ const DeliveryDashboard = () => {
         showBanner('error', 'User information not found');
         return;
       }
-      
+
       // OPTIMISTIC UPDATE: Immediately remove the order from readyOrders state
       setReadyOrders(prevOrders => prevOrders.filter(order => order.orderId !== orderId));
       setSelectedOrder(null);
-      
+
       // Switch to "Picked Up" tab immediately
       setActiveTab('PICKED_UP');
-      
+
       // Update order status in background
       await apiService.updateOrderDeliveryStatus(orderId, 'PICKED_UP', userData.id);
-      
+
       // Refresh all order lists to sync with backend
       await Promise.all([
         loadReadyOrders(),
         loadActiveOrders(),
         loadDeliveredOrders()
       ]);
-      
+
       showBanner('success', `Order #${orderId} picked up successfully!`);
     } catch (error) {
       showBanner('error', `Failed to pickup order: ${error.message}`);
@@ -531,15 +531,15 @@ const DeliveryDashboard = () => {
         showBanner('error', 'Order not found');
         return;
       }
-      
+
       // OPTIMISTIC UPDATE: Immediately remove the order from activeOrders state
       setActiveOrders(prevOrders => prevOrders.filter(order => order.orderId !== orderId));
       setSelectedOrder(null);
       setShowMap(false);
-      
+
       // Switch to "Delivered" tab immediately
       setActiveTab('DELIVERED');
-      
+
       // Update payment status to COMPLETED only for CASH_ON_DELIVERY orders with PENDING status (in background)
       if (order.paymentMethod === 'CASH_ON_DELIVERY' && order.paymentStatus === 'PENDING') {
         try {
@@ -550,17 +550,17 @@ const DeliveryDashboard = () => {
           // Continue with delivery marking even if payment update fails
         }
       }
-      
+
       // Mark order as delivered in background
       await apiService.updateOrderDeliveryStatus(orderId, 'DELIVERED', userData.id);
-      
+
       // Refresh all order lists to sync with backend
       await Promise.all([
         loadReadyOrders(),
         loadActiveOrders(),
         loadDeliveredOrders()
       ]);
-      
+
       showBanner('success', `Order #${orderId} delivered successfully!`);
     } catch (error) {
       showBanner('error', `Failed to mark as delivered: ${error.message}`);
@@ -593,7 +593,7 @@ const DeliveryDashboard = () => {
   const toggleLocationTracking = () => {
     const newTrackingState = !isLocationTracking;
     setIsLocationTracking(newTrackingState);
-    
+
     if (newTrackingState) {
       showBanner('success', '📍 Location tracking started - Your live position is now being tracked');
     } else {
@@ -658,7 +658,7 @@ const DeliveryDashboard = () => {
     switch (paymentStatus) {
       case 'COMPLETED': return 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white';
       case 'PENDING': return 'bg-gradient-to-r from-yellow-500 to-orange-500 text-white';
-      case 'CASH_ON_DELIVERY': 
+      case 'CASH_ON_DELIVERY':
       case 'COD': return 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white';
       case 'FAILED': return 'bg-gradient-to-r from-red-500 to-red-600 text-white';
       default: return 'bg-gradient-to-r from-gray-500 to-gray-600 text-white';
@@ -670,7 +670,7 @@ const DeliveryDashboard = () => {
     switch (paymentStatus) {
       case 'COMPLETED': return CheckCircle;
       case 'PENDING': return Clock;
-      case 'CASH_ON_DELIVERY': 
+      case 'CASH_ON_DELIVERY':
       case 'COD': return Banknote;
       case 'FAILED': return CreditCard;
       default: return DollarSign;
@@ -680,8 +680,8 @@ const DeliveryDashboard = () => {
   // Update routeInfo and lastRouteInfoRef only if changed
   const handleRouteFound = (info) => {
     if (!lastRouteInfoRef.current ||
-        info.distance !== lastRouteInfoRef.current.distance ||
-        info.time !== lastRouteInfoRef.current.time) {
+      info.distance !== lastRouteInfoRef.current.distance ||
+      info.time !== lastRouteInfoRef.current.time) {
       setRouteInfo(info);
       lastRouteInfoRef.current = info;
     }
@@ -691,7 +691,7 @@ const DeliveryDashboard = () => {
     loadReadyOrders();
     loadActiveOrders();
     loadDeliveredOrders();
-    
+
     // Auto refresh every 30 seconds
     const interval = setInterval(() => {
       loadReadyOrders();
@@ -733,22 +733,20 @@ const DeliveryDashboard = () => {
         <button
           key={id}
           onClick={() => setActiveTab(id)}
-          className={`flex items-center justify-center space-x-2 px-3 sm:px-6 py-3 rounded-xl font-semibold transition-all duration-300 flex-1 min-h-[3rem] ${
-            activeTab === id
+          className={`flex items-center justify-center space-x-2 px-3 sm:px-6 py-3 rounded-xl font-semibold transition-all duration-300 flex-1 min-h-[3rem] ${activeTab === id
               ? 'bg-gradient-to-r from-blue-400 to-indigo-500 text-white shadow-lg transform scale-105'
               : 'text-gray-600 hover:text-gray-900 hover:bg-white/80'
-          }`}
+            }`}
         >
           <Icon className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
           <span className="text-xs sm:text-base font-medium hidden xs:inline">{label}</span>
           <span className="text-xs font-medium xs:hidden">{shortLabel}</span>
           {count > 0 && (
-            <Badge 
-              className={`text-xs px-1.5 py-0.5 flex-shrink-0 ${
-                activeTab === id 
-                  ? 'bg-white/20 text-white' 
+            <Badge
+              className={`text-xs px-1.5 py-0.5 flex-shrink-0 ${activeTab === id
+                  ? 'bg-white/20 text-white'
                   : 'bg-gray-100 text-gray-600'
-              }`}
+                }`}
             >
               {count}
             </Badge>
@@ -770,11 +768,11 @@ const DeliveryDashboard = () => {
     <div className="min-h-screen bg-gradient-to-br from-blue-100 via-indigo-100 to-teal-100">
       {/* Location Tracker */}
       <LocationTracker onLocationUpdate={handleLocationUpdate} isTracking={isLocationTracking} />
-      
+
       {banner.show && (
-        <Banner 
-          type={banner.type} 
-          message={banner.message} 
+        <Banner
+          type={banner.type}
+          message={banner.message}
           onClose={() => setBanner({ show: false, type: '', message: '' })}
         />
       )}
@@ -805,12 +803,12 @@ const DeliveryDashboard = () => {
                 onClick={() => setShowProfileDropdown(!showProfileDropdown)}
                 className="flex items-center space-x-2 sm:space-x-3 p-2 rounded-2xl hover:bg-gray-50 transition-all duration-200"
               >
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden border border-gray-200">
                   {user?.profilePicture ? (
-                    <img 
-                      src={user.profilePicture} 
-                      alt="Profile" 
-                      className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl object-cover"
+                    <img
+                      src={imagePathService.getImageUrl(user.profilePicture)}
+                      alt="Profile"
+                      className="w-full h-full object-cover"
                     />
                   ) : (
                     <span className="text-white font-bold text-sm sm:text-lg">
@@ -828,12 +826,12 @@ const DeliveryDashboard = () => {
                 <div className="absolute right-0 top-16 w-72 sm:w-80 bg-white rounded-3xl shadow-2xl border border-gray-100 z-50 overflow-hidden">
                   <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 border-b border-gray-100">
                     <div className="flex items-center space-x-4">
-                      <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg">
+                      <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-indigo-500 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden border border-gray-200">
                         {user?.profilePicture ? (
-                          <img 
-                            src={user.profilePicture} 
-                            alt="Profile" 
-                            className="w-16 h-16 rounded-2xl object-cover"
+                          <img
+                            src={imagePathService.getImageUrl(user.profilePicture)}
+                            alt="Profile"
+                            className="w-full h-full object-cover"
                           />
                         ) : (
                           <span className="text-white font-bold text-xl">
@@ -921,20 +919,20 @@ const DeliveryDashboard = () => {
                     {getTabOrders().length} {getTabOrders().length === 1 ? 'order' : 'orders'}
                   </p>
                 </div>
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   onClick={() => {
                     loadReadyOrders();
                     loadActiveOrders();
                     loadDeliveredOrders();
-                  }} 
+                  }}
                   className="flex items-center space-x-2 bg-gradient-to-r from-indigo-500 to-teal-600 text-white border-0 shadow-lg hover:shadow-xl"
                 >
                   <RefreshCw className="w-4 h-4" />
                   <span>Refresh</span>
                 </Button>
               </div>
-              
+
               <div className="space-y-4 max-h-96 overflow-y-auto">
                 {getTabOrders().length === 0 ? (
                   <div className="text-center py-12">
@@ -948,8 +946,8 @@ const DeliveryDashboard = () => {
                   </div>
                 ) : (
                   getTabOrders().map((order) => (
-                    <Card 
-                      key={order.orderId} 
+                    <Card
+                      key={order.orderId}
                       className="p-4 cursor-pointer transition-all duration-300 hover:shadow-xl hover:scale-105 bg-gradient-to-r from-white to-gray-50/50 border-gray-200/50"
                       onClick={() => setSelectedOrder(order)}
                       hover
@@ -966,26 +964,26 @@ const DeliveryDashboard = () => {
                           </div>
                         </div>
                         <div className="flex flex-col gap-2 self-start flex-shrink-0">
-                          <Badge 
+                          <Badge
                             className={`${getStatusColor(order.status)} px-3 py-1 font-semibold shadow-lg text-xs sm:text-sm`}
                             size="sm"
                           >
                             {order.status}
                           </Badge>
                           {order.paymentStatus && (
-                            <Badge 
+                            <Badge
                               className={`${getPaymentStatusColor(order.paymentStatus)} px-3 py-1 font-semibold shadow-lg text-xs sm:text-sm flex items-center gap-1`}
                               size="sm"
                             >
-                              {React.createElement(getPaymentStatusIcon(order.paymentStatus), { 
-                                className: "w-3 h-3" 
+                              {React.createElement(getPaymentStatusIcon(order.paymentStatus), {
+                                className: "w-3 h-3"
                               })}
                               {order.paymentStatus === 'CASH_ON_DELIVERY' ? 'COD' : order.paymentStatus}
                             </Badge>
                           )}
                         </div>
                       </div>
-                      
+
                       <div className="space-y-3 mb-6 bg-gray-50/50 rounded-xl p-3 sm:p-4">
                         <div className="flex items-start space-x-3 text-xs sm:text-sm">
                           <div className="w-7 h-7 sm:w-8 sm:h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -1002,8 +1000,8 @@ const DeliveryDashboard = () => {
                         {order.paymentStatus && (
                           <div className="flex items-center space-x-3 text-xs sm:text-sm">
                             <div className="w-7 h-7 sm:w-8 sm:h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                              {React.createElement(getPaymentStatusIcon(order.paymentStatus), { 
-                                className: "w-3 h-3 sm:w-4 sm:h-4 text-blue-600" 
+                              {React.createElement(getPaymentStatusIcon(order.paymentStatus), {
+                                className: "w-3 h-3 sm:w-4 sm:h-4 text-blue-600"
                               })}
                             </div>
                             <span className="text-gray-700 font-medium">
@@ -1031,8 +1029,8 @@ const DeliveryDashboard = () => {
                               <div key={item.orderItemId || index} className="flex items-center space-x-3 p-2 bg-white/70 rounded-lg border border-gray-100">
                                 <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 bg-gray-100">
                                   {item.product?.imagePath ? (
-                                    <img 
-                                      src={imagePathService.getImageUrl(item.product.imagePath)} 
+                                    <img
+                                      src={imagePathService.getImageUrl(item.product.imagePath)}
                                       alt={item.product.name}
                                       className="w-full h-full object-cover"
                                     />
@@ -1139,28 +1137,27 @@ const DeliveryDashboard = () => {
                       <div className="flex flex-wrap gap-4 mt-2 text-sm">
                         <div className="flex items-center space-x-1">
                           <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-                          <span className="font-medium">Distance:</span> 
+                          <span className="font-medium">Distance:</span>
                           <span className="text-blue-600 font-bold">{routeInfo.distance} km</span>
                         </div>
                         <div className="flex items-center space-x-1">
                           <Clock className="w-3 h-3 text-blue-600" />
-                          <span className="font-medium">ETA:</span> 
+                          <span className="font-medium">ETA:</span>
                           <span className="text-blue-600 font-bold">{routeInfo.time} min</span>
                         </div>
                       </div>
                     )}
                   </div>
-                  
+
                   {/* Location Tracking Controls */}
                   <div className="flex flex-col xs:flex-row items-center gap-3 w-full sm:w-auto">
                     <div className="relative w-full xs:w-auto">
                       <Button
                         size="sm"
-                        className={`flex items-center space-x-2 shadow-lg font-semibold px-4 py-2 w-full xs:min-w-[140px] justify-center transition-all duration-300 ${
-                          isLocationTracking 
-                            ? 'bg-gradient-to-r from-red-500 to-pink-600 text-white border-0 hover:from-red-600 hover:to-pink-700 hover:scale-105' 
+                        className={`flex items-center space-x-2 shadow-lg font-semibold px-4 py-2 w-full xs:min-w-[140px] justify-center transition-all duration-300 ${isLocationTracking
+                            ? 'bg-gradient-to-r from-red-500 to-pink-600 text-white border-0 hover:from-red-600 hover:to-pink-700 hover:scale-105'
                             : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 hover:from-blue-600 hover:to-indigo-700 hover:scale-105'
-                        }`}
+                          }`}
                         onClick={toggleLocationTracking}
                       >
                         <Navigation className={`w-4 h-4 ${isLocationTracking ? 'animate-pulse' : ''}`} />
@@ -1172,17 +1169,15 @@ const DeliveryDashboard = () => {
                         <div className="absolute -top-1 -right-1 w-3 h-3 bg-blue-500 rounded-full animate-ping"></div>
                       )}
                     </div>
-                    
+
                     <div className="flex items-center gap-2 w-full xs:w-auto justify-center">
-                      <div className={`w-3 h-3 rounded-full ${
-                        isLocationTracking ? 'bg-blue-500 animate-pulse' : 'bg-gray-400'
-                      }`}></div>
-                      <Badge 
-                        className={`px-3 py-2 shadow-lg font-semibold text-xs transition-all duration-300 ${
-                          isLocationTracking 
-                            ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white' 
+                      <div className={`w-3 h-3 rounded-full ${isLocationTracking ? 'bg-blue-500 animate-pulse' : 'bg-gray-400'
+                        }`}></div>
+                      <Badge
+                        className={`px-3 py-2 shadow-lg font-semibold text-xs transition-all duration-300 ${isLocationTracking
+                            ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white'
                             : 'bg-gradient-to-r from-red-500 to-red-600 text-white'
-                        }`}
+                          }`}
                       >
                         {isLocationTracking ? 'LIVE TRACKING' : 'OFFLINE'}
                       </Badge>
@@ -1192,7 +1187,7 @@ const DeliveryDashboard = () => {
               </div>
               {showMap && selectedOrder ? (
                 <div className="h-80 sm:h-96 rounded-lg overflow-hidden border border-gray-200 relative">
-                  <div 
+                  <div
                     className="map-container-rotated h-full w-full"
                     style={{ transform: `rotate(${mapRotation}deg)` }}
                   >
@@ -1209,46 +1204,46 @@ const DeliveryDashboard = () => {
                       keyboard={true}
                       zoomControl={true}
                     >
-                    <TileLayer
-                      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    />
-                    
-                    {/* Auto focus component */}
-                    {autoFocusEnabled && (
-                      <MapAutoFocus 
-                        deliveryLocation={deliveryLocation || lastLocationRef.current}
-                        customerLocation={customerLocation}
+                      <TileLayer
+                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                       />
-                    )}
-                    
-                    {/* Delivery person location */}
-                    <DeliveryMarker position={deliveryLocation || lastLocationRef.current} />
-                    
-                    {/* Customer location and routing */}
-                    {customerLocation && (
-                      <>
-                        <Marker position={customerLocation} icon={customerIcon}>
-                          <Popup>
-                            <div className="text-center">
-                              <strong>Customer Location</strong><br/>
-                              📍 Order #{selectedOrder.orderId}<br/>
-                              📞 {selectedOrder.deliveryPhone}<br/>
-                              🏠 {selectedOrder.deliveryLocation}
-                            </div>
-                          </Popup>
-                        </Marker>
-                        {memoizedRoutingControl}
-                      </>
-                    )}
-                                      </MapContainer>
+
+                      {/* Auto focus component */}
+                      {autoFocusEnabled && (
+                        <MapAutoFocus
+                          deliveryLocation={deliveryLocation || lastLocationRef.current}
+                          customerLocation={customerLocation}
+                        />
+                      )}
+
+                      {/* Delivery person location */}
+                      <DeliveryMarker position={deliveryLocation || lastLocationRef.current} />
+
+                      {/* Customer location and routing */}
+                      {customerLocation && (
+                        <>
+                          <Marker position={customerLocation} icon={customerIcon}>
+                            <Popup>
+                              <div className="text-center">
+                                <strong>Customer Location</strong><br />
+                                📍 Order #{selectedOrder.orderId}<br />
+                                📞 {selectedOrder.deliveryPhone}<br />
+                                🏠 {selectedOrder.deliveryLocation}
+                              </div>
+                            </Popup>
+                          </Marker>
+                          {memoizedRoutingControl}
+                        </>
+                      )}
+                    </MapContainer>
                   </div>
-                  
+
                   {/* Compass Indicator */}
                   <div className="compass-indicator" title={`Rotation: ${mapRotation}°`}>
                     🧭
                   </div>
-                  
+
                   {/* Map Control Buttons */}
                   <MapControls
                     onRotateLeft={handleRotateLeft}
@@ -1273,9 +1268,9 @@ const DeliveryDashboard = () => {
               {/* Enhanced close button for the map */}
               {showMap && (
                 <div className="mt-4 flex justify-end">
-                  <Button 
-                    size="sm" 
-                    className="bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0 shadow-lg hover:shadow-xl" 
+                  <Button
+                    size="sm"
+                    className="bg-gradient-to-r from-gray-500 to-gray-600 text-white border-0 shadow-lg hover:shadow-xl"
                     onClick={() => setShowMap(false)}
                   >
                     Close Map
@@ -1308,8 +1303,8 @@ const DeliveryMarker = ({ position }) => {
     <Marker position={position} icon={deliveryIcon}>
       <Popup>
         <div className="text-center">
-          <strong>🚚 Delivery Truck</strong><br/>
-          <span className="text-sm text-blue-600">On the way to deliver!</span><br/>
+          <strong>🚚 Delivery Truck</strong><br />
+          <span className="text-sm text-blue-600">On the way to deliver!</span><br />
           📍 {position[0].toFixed(6)}, {position[1].toFixed(6)}
         </div>
       </Popup>

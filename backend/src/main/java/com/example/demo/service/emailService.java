@@ -146,5 +146,51 @@ public class EmailService {
 
         helper.setText(emailContent, true);
         mailSender.send(mimeMessage);
+        System.out.println("✅ Payment update email sent to: " + user.getEmail());
+    }
+
+    // Send delivery approval email
+    public void sendDeliveryApprovalEmail(String to, String username, String loginUrl) throws MessagingException {
+        System.out.println("=================================================");
+        System.out.println("📧 DELIVERY APPROVAL EMAIL");
+        System.out.println("=================================================");
+        System.out.println("To: " + to);
+        System.out.println("Username: " + username);
+        System.out.println("Login URL: " + loginUrl);
+        System.out.println("=================================================");
+
+        try {
+            MimeMessage mimeMessage = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+
+            helper.setFrom("A4 Handicraft <noreply@a4handicraft.com>");
+            helper.setTo(to);
+            helper.setSubject("A4 Handicraft - Delivery Account Approved!");
+            
+            String emailContent = "<html><body style='font-family: Arial, sans-serif;'>" +
+                "<div style='max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;'>" +
+                "<div style='text-align: center; margin-bottom: 20px;'>" +
+                "<h1 style='color: #2563eb;'>A4 Handicraft</h1>" +
+                "</div>" +
+                "<h2 style='color: #333;'>Account Approved!</h2>" +
+                "<p style='color: #666; font-size: 16px;'>Hello " + username + ",</p>" +
+                "<p style='color: #666; font-size: 16px;'>We are pleased to inform you that your delivery personnel account has been approved by the admin.</p>" +
+                "<p style='color: #666; font-size: 16px;'>You can now log in to your dashboard and start accepting deliveries.</p>" +
+                "<div style='text-align: center; margin: 30px 0;'>" +
+                "<a href='" + loginUrl + "' style='background-color: #2563eb; color: white; padding: 15px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;'>Go to Login Page</a>" +
+                "</div>" +
+                "<p style='color: #666; font-size: 14px;'>Login URL: <a href='" + loginUrl + "'>" + loginUrl + "</a></p>" +
+                "<p style='color: #666; font-size: 14px;'>Welcome to the team!</p>" +
+                "<hr style='border: none; border-top: 1px solid #e0e0e0; margin: 30px 0;'>" +
+                "<p style='color: #999; font-size: 12px; text-align: center;'>© 2026 A4 Handicraft. All rights reserved.</p>" +
+                "</div>" +
+                "</body></html>";
+            
+            helper.setText(emailContent, true);
+            mailSender.send(mimeMessage);
+            System.out.println("✅ Approval email sent successfully to: " + to);
+        } catch (Exception e) {
+            System.err.println("⚠️ Approval email sending failed: " + e.getMessage());
+        }
     }
 }

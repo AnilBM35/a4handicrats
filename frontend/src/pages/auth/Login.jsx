@@ -26,9 +26,9 @@ const Login = () => {
     if (storedUser && storedToken) {
       try {
         const user = JSON.parse(storedUser);
-        if (user.role === 'CHEF' || user.role === 'USER' || user.role === 'DELIVERY') {
+        if (user.role === 'CHEF' || user.role === 'USER' || user.role === 'DELIVERY' || user.role === 'ADMIN') {
           login(user, storedToken); // Update AuthContext
-          if (user.role === 'CHEF') {
+          if (user.role === 'CHEF' || user.role === 'ADMIN') {
             navigate('/admin-dashboard');
           } else if (user.role === 'DELIVERY') {
             navigate('/delivery-dashboard');
@@ -74,12 +74,12 @@ const Login = () => {
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(userData));
       login(userData, token); // Use AuthContext login
-      
+
       // Check if there's a redirect URL saved
       const redirectUrl = localStorage.getItem('redirectAfterLogin');
-      
+
       // ALWAYS redirect based on role, ignore saved URL if it doesn't match role
-      if (userData.role === 'CHEF') {
+      if (userData.role === 'CHEF' || userData.role === 'ADMIN') {
         localStorage.removeItem('redirectAfterLogin');
         navigate('/admin-dashboard', { replace: true });
       } else if (userData.role === 'DELIVERY') {
@@ -117,13 +117,12 @@ const Login = () => {
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <div className="mb-8">
-            <div className="w-28 h-28 bg-gradient-to-br from-blue-100 to-indigo-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg overflow-hidden p-4">
-              <img 
-                src="/logo.png" 
-                alt="A4 Handicraft Logo" 
-                className="w-full h-full object-contain"
+            <div className="w-24 h-24 bg-[#E8F1FF] rounded-full flex items-center justify-center mx-auto mb-6 p-4">
+              <img
+                src="/logo.png"
+                alt="A4 Handicraft Logo"
+                className="w-16 h-16 object-contain"
                 onError={(e) => {
-                  // Fallback if logo not found - show "A4" text
                   e.target.style.display = 'none';
                   const fallback = document.createElement('div');
                   fallback.className = 'w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center';

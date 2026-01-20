@@ -48,6 +48,9 @@ public class FoodItemRestController {
     @Autowired
     private Validator validator;
 
+    @Autowired
+    private com.example.demo.service.ProductReviewService reviewService;
+
     @GetMapping("/list")
     public ResponseEntity<Map<String, Object>> getAvailableFoods(
             @RequestParam(required = false) String name,
@@ -420,7 +423,7 @@ public class FoodItemRestController {
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<Map<String, Object>> deleteFood(@PathVariable Long id) {
         Map<String, Object> response = new HashMap<>();
-        logger.info("Received delete food request for id {}", id);
+        logger.info("CRITICAL DEBUG: deleteFood called for id {}", id);
 
         FoodItem existingFood = foodItemService.findById(id);
         if (existingFood == null) {
@@ -431,17 +434,10 @@ public class FoodItemRestController {
         }
 
         try {
-            if (existingFood.getImagePath() != null) {
-                Path imagePath = Paths.get("uploads/images/" + existingFood.getImagePath().replace("/images/", ""));
-                try {
-                    Files.deleteIfExists(imagePath);
-                    logger.info("Image deleted: {}", existingFood.getImagePath());
-                } catch (IOException e) {
-                    logger.warn("Failed to delete image: {}", e.getMessage(), e);
-                }
-            }
+            // In a soft-delete strategy, we keep the images so past orders and inquiries 
+            // can still display the product details for historical records.
             foodItemService.deleteById(id);
-            logger.info("Food item with id {} deleted", id);
+            logger.info("Food item with id {} marked as deleted (soft delete)", id);
             response.put("status", "success");
             response.put("message", "Food item deleted successfully");
             response.put("data", null);
@@ -669,6 +665,12 @@ public class FoodItemRestController {
             userDto.setPhoneNumber(food.getUser().getPhoneNumber());
             // Note: Password is not mapped for security reasons
             dto.setUser(userDto);
+        }
+        
+        // Populate rating metadata
+        if (food.getId() != null) {
+            dto.setAverageRating(reviewService.getAverageRating(food.getId()));
+            dto.setReviewCount(reviewService.getReviewsByProduct(food.getId()).size());
         }
     }
 }

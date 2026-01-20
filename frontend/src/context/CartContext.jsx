@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { apiService } from '../api/apiService';
 import imagePathService from '../services/imageLocation/imagePath';
 import { toast } from 'react-toastify';
@@ -19,10 +19,12 @@ export const CartProvider = ({ children }) => {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  
+  const [selectedItems, setSelectedItems] = useState([]); // Array of cart item IDs
+
+
   // Use AuthContext for reactive user state
   const { user, token, isAuthenticated } = useAuth();
-  
+
   // Ensure userId is a valid number
   const userId = user?.id && !isNaN(Number(user.id)) ? Number(user.id) : null;
 
@@ -34,7 +36,7 @@ export const CartProvider = ({ children }) => {
         setCartItems([]);
         return;
       }
-      
+
       setLoading(true);
       setError(null);
       try {
@@ -50,6 +52,24 @@ export const CartProvider = ({ children }) => {
     };
     fetchCartItems();
   }, [userId, token, isAuthenticated]); // Watch for authentication changes
+
+  // Update selectedItems when cartItems changes (auto-select new items)
+  useEffect(() => {
+    if (cartItems.length > 0) {
+      // Keep existing selections that are still in the cart, and add new items
+      const currentIds = cartItems.map(item => item.id);
+      setSelectedItems(prev => {
+        const stillInCart = prev.filter(id => currentIds.includes(id));
+        // If it's a fresh fetch or reset, maybe select all? 
+        // For now, let's just ensure we don't have dangling IDs.
+        // If selectedItems was empty, we select all initially.
+        if (prev.length === 0 && cartItems.length > 0) return currentIds;
+        return stillInCart;
+      });
+    } else {
+      setSelectedItems([]);
+    }
+  }, [cartItems]);
 
   const syncCartWithAPI = async () => {
     if (!userId) return;
@@ -78,8 +98,8 @@ export const CartProvider = ({ children }) => {
       const actualQuantity = item.quantity || quantity;
       const itemWithImage = {
         ...item,
-        imageUrl: item.imagePath ? imagePathService.getImageUrl(item.imagePath) : 
-                  item.image ? imagePathService.getImageUrl(item.image) : null,
+        imageUrl: item.imagePath ? imagePathService.getImageUrl(item.imagePath) :
+          item.image ? imagePathService.getImageUrl(item.image) : null,
         quantity: actualQuantity,
       };
       const size = item.selectedSize || item.size || null;
@@ -166,7 +186,7 @@ export const CartProvider = ({ children }) => {
     } catch (err) {
       const errorMsg = err.message || 'Failed to update quantity';
       setError(errorMsg);
-      
+
       // Better error handling for stock-related errors
       if (errorMsg.includes('available in stock') || errorMsg.includes('out of stock') || errorMsg.includes('Only')) {
         // It's a stock limitation error - show as warning
@@ -181,7 +201,7 @@ export const CartProvider = ({ children }) => {
           autoClose: 3000,
         });
       }
-      
+
       // Refresh cart to show correct quantities
       await syncCartWithAPI();
     } finally {
@@ -204,11 +224,8 @@ export const CartProvider = ({ children }) => {
       console.log('Clearing cart for user:', userId);
       await apiService.clearCart(userId, token);
       setCartItems([]);
+      setSelectedItems([]);
       console.log('Cart cleared successfully');
-      toast.success('Cart cleared successfully', {
-        position: 'top-right',
-        autoClose: 2000,
-      });
     } catch (err) {
       console.error('Failed to clear cart:', err);
       const errorMsg = err.message || 'Failed to clear cart';
@@ -223,12 +240,33 @@ export const CartProvider = ({ children }) => {
     }
   };
 
+  const toggleSelection = (id) => {
+    setSelectedItems(prev =>
+      prev.includes(id)
+        ? prev.filter(item => item !== id)
+        : [...prev, id]
+    );
+  };
+
+  const selectAll = () => {
+    setSelectedItems(cartItems.map(item => item.id));
+  };
+
+  const deselectAll = () => {
+    setSelectedItems([]);
+  };
+
+  const getSelectedCartItems = useMemo(() => {
+    return cartItems.filter(item => selectedItems.includes(item.id));
+  }, [cartItems, selectedItems]);
+
   const getTotalItems = () => {
     return cartItems.reduce((total, item) => total + (item.quantity || 0), 0);
   };
 
   const getTotalPrice = () => {
-    return cartItems.reduce((total, item) => total + ((item.price || 0) * (item.quantity || 0)), 0);
+    // Only calculate for selected items
+    return getSelectedCartItems.reduce((total, item) => total + ((item.price || 0) * (item.quantity || 0)), 0);
   };
 
   const value = {
@@ -237,6 +275,11 @@ export const CartProvider = ({ children }) => {
     removeFromCart,
     updateQuantity,
     clearCart,
+    toggleSelection,
+    selectAll,
+    deselectAll,
+    selectedItems,
+    getSelectedCartItems,
     getTotalItems,
     getTotalPrice,
     isCartOpen,

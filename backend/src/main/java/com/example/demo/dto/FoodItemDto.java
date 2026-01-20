@@ -41,6 +41,8 @@ public class FoodItemDto {
 
 
     private UserDto user; // Added UserDto field
+    private Double averageRating = 0.0;
+    private Integer reviewCount = 0;
 
     // No-args constructor with default values
     public FoodItemDto() {
@@ -97,6 +99,11 @@ public class FoodItemDto {
 
     public UserDto getUser() { return user; }
     public void setUser(UserDto user) { this.user = user; }
+
+    public Double getAverageRating() { return averageRating; }
+    public void setAverageRating(Double averageRating) { this.averageRating = averageRating; }
+    public Integer getReviewCount() { return reviewCount; }
+    public void setReviewCount(Integer reviewCount) { this.reviewCount = reviewCount; }
 
     @Override
     public String toString() {

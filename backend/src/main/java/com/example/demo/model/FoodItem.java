@@ -1,13 +1,17 @@
 package com.example.demo.model;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.Where;
 import java.util.HashSet;
 import java.util.Set;
 
 @Entity
 @Table(name = "food_items")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class FoodItem {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -50,6 +54,8 @@ public class FoodItem {
     @DecimalMax(value = "100.0", inclusive = true)
     private Double discountPercentage; // e.g., 20.0 for 20% off
 
+    private boolean deleted = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     @JsonBackReference
@@ -64,6 +70,7 @@ public class FoodItem {
         this.originalPrice = 0.0;
         this.imagePath = "";
         this.preparationTime = "";
+        this.deleted = false;
     }
 
     public FoodItem(String name, String description, Double price, Double originalPrice, Boolean available, String imagePath,
@@ -204,6 +211,14 @@ public class FoodItem {
             this.discountPercentage = discountPercentage;
             calculatePrice();
         }
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
     }
 
     public User getUser() {

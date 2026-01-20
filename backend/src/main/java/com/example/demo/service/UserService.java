@@ -48,7 +48,7 @@ public class UserService {
     public User saveUser(User user) {
         logger.info("Saving user with email={}", user.getEmail());
         if (user.getRole() == null || user.getRole().isEmpty() || 
-            (!user.getRole().equals("CHEF") && !user.getRole().equals("USER") && !user.getRole().equals("DELIVERY"))) {
+            (!user.getRole().equals("CHEF") && !user.getRole().equals("USER") && !user.getRole().equals("DELIVERY") && !user.getRole().equals("ADMIN"))) {
             user.setRole("USER");
         }
         return userRepository.save(user);
@@ -123,12 +123,9 @@ public class UserService {
 
     @Transactional
     public UserProfile updateUserProfile(Long userId, MultipartFile profilePicture, String email, String username, 
-                                        String location, String phoneNumber, String coordinate, String description) throws IOException {
-        logger.info("Updating profile for user with id={}, profilePicture={}", userId, 
-                    profilePicture != null ? profilePicture.getOriginalFilename() : "null");
-        logger.debug("ProfilePicture state: isNull={}, isEmpty={}, size={}", 
-                     profilePicture == null, profilePicture != null && profilePicture.isEmpty(), 
-                     profilePicture != null ? profilePicture.getSize() : -1);
+                                        String location, String phoneNumber, String coordinate, String description,
+                                        String role) throws IOException {
+        logger.info("Updating profile for user with id={}, role={}", userId, role);
         
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
@@ -138,6 +135,10 @@ public class UserService {
         if (username != null) user.setUsername(username);
         if (location != null) user.setLocation(location);
         if (phoneNumber != null) user.setPhoneNumber(phoneNumber);
+        if (role != null && !role.trim().isEmpty()) {
+            logger.info("Updating user role to: {}", role);
+            user.setRole(role.toUpperCase());
+        }
         userRepository.save(user);
 
         UserProfile profile = userProfileRepository.findByUserId(userId);
@@ -207,7 +208,8 @@ public class UserService {
         logger.info("Deleting user profile for userId={}", userId);
         UserProfile profile = userProfileRepository.findByUserId(userId);
         if (profile == null) {
-            throw new IllegalArgumentException("User profile not found for userId: " + userId);
+            logger.info("No profile found for userId={}, skipping profile deletion.", userId);
+            return;
         }
         if (profile.getProfilePicture() != null) {
             try {
@@ -284,5 +286,13 @@ public class UserService {
         
         UserProfile profile = userProfileRepository.findByUserId(deliveryId);
         return profile != null ? profile.getCoordinate() : null;
+    }
+
+    @Transactional
+    public String createUserProfileImageOnly(MultipartFile profilePicture) throws IOException {
+        if (profilePicture != null && !profilePicture.isEmpty()) {
+            return fileStorageService.storeFile(profilePicture);
+        }
+        return null;
     }
 }

@@ -3,6 +3,8 @@ package com.example.demo.model;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.annotations.NotFound;
+import org.hibernate.annotations.NotFoundAction;
 
 @Entity
 @Table(name = "order_item")
@@ -17,8 +19,8 @@ public class OrderItem {
     private Order order;
 
     @ManyToOne
-    @JoinColumn(name = "food_item_id", nullable = false)
-    @NotNull(message = "Food item cannot be null")
+    @JoinColumn(name = "food_item_id", nullable = true)
+    @NotFound(action = NotFoundAction.IGNORE)
     private FoodItem foodItem;
 
     @Column(nullable = false)

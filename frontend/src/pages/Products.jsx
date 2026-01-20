@@ -3,13 +3,14 @@ import { Search, Filter, Star, Plus, Heart, Clock, Users, ChevronDown, ChevronUp
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
-import { apiService } from '../api/apiService'; 
-import imagePathService from '../services/imageLocation/imagePath'; 
+import { apiService } from '../api/apiService';
+import imagePathService from '../services/imageLocation/imagePath';
 import { toast } from 'react-toastify';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
+import RatingStars from '../components/common/RatingStars';
 
 // Description component with read more functionality
 const DescriptionWithReadMore = ({ description }) => {
@@ -35,11 +36,11 @@ const DescriptionWithReadMore = ({ description }) => {
       `;
       tempElement.textContent = description;
       document.body.appendChild(tempElement);
-      
+
       const fullHeight = tempElement.offsetHeight;
       const lineHeight = parseInt(window.getComputedStyle(textRef).lineHeight);
       const maxHeight = lineHeight * 3; // 3 lines
-      
+
       setIsTruncated(fullHeight > maxHeight);
       document.body.removeChild(tempElement);
     }
@@ -49,11 +50,10 @@ const DescriptionWithReadMore = ({ description }) => {
 
   return (
     <div className="mb-4">
-      <p 
+      <p
         ref={setTextRef}
-        className={`text-gray-600 leading-relaxed transition-all duration-300 ${
-          !isExpanded && isTruncated ? 'line-clamp-3' : ''
-        }`}
+        className={`text-gray-600 leading-relaxed transition-all duration-300 ${!isExpanded && isTruncated ? 'line-clamp-3' : ''
+          }`}
       >
         {description}
       </p>
@@ -82,7 +82,7 @@ const DescriptionWithReadMore = ({ description }) => {
 const Menu = () => {
   const [searchParams] = useSearchParams();
   const categoryFromUrl = searchParams.get('category') || 'all';
-  
+
   const [selectedCategory, setSelectedCategory] = useState(categoryFromUrl);
   const [searchTerm, setSearchTerm] = useState('');
   const [menuItems, setMenuItems] = useState([]);
@@ -107,8 +107,8 @@ const Menu = () => {
         const items = Array.isArray(response?.data?.data)
           ? response.data.data
           : Array.isArray(response)
-          ? response
-          : [];
+            ? response
+            : [];
         const itemsWithIds = items.map((item) => {
           if (!item.id) {
             console.warn('Item missing id:', item);
@@ -150,7 +150,7 @@ const Menu = () => {
       matchesCategory = categoryMap[selectedCategory]?.includes(item.category);
     }
     const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         item.description.toLowerCase().includes(searchTerm.toLowerCase());
+      item.description.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
@@ -170,7 +170,7 @@ const Menu = () => {
       }, 1500);
       return;
     }
-    
+
     try {
       // CartContext will handle adding to cart
       await addToCart({ ...item, id: item.id }, 1);
@@ -241,11 +241,10 @@ const Menu = () => {
               <button
                 key={category.id}
                 onClick={() => setSelectedCategory(category.id)}
-                className={`px-6 py-3 rounded-full font-medium transition-all duration-200 ${
-                  selectedCategory === category.id
-                    ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg'
-                    : 'bg-white text-gray-700 hover:bg-gray-50 border border-gray-200 hover:shadow-md'
-                }`}
+                className={`px-6 py-3 rounded-full font-medium transition-all duration-200 ${selectedCategory === category.id
+                  ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg'
+                  : 'bg-white text-gray-700 hover:bg-gray-50 border border-gray-200 hover:shadow-md'
+                  }`}
               >
                 {category.name}
                 <span className="ml-2 text-sm opacity-75">({category.count})</span>
@@ -257,7 +256,7 @@ const Menu = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {filteredItems.map((item) => (
             <Card key={item.id} className="overflow-hidden group h-full flex flex-col" hover>
-              <div 
+              <div
                 className="relative cursor-pointer"
                 onClick={() => handleProductClick(item)}
               >
@@ -278,23 +277,22 @@ const Menu = () => {
                     </Badge>
                   )}
                 </div>
-                <button 
+                <button
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleFavorite(item);
                   }}
                   className="absolute top-4 right-4 w-10 h-10 bg-white/90 rounded-full flex items-center justify-center hover:bg-white transition-colors duration-200"
                 >
-                  <Heart 
-                    className={`w-5 h-5 transition-colors ${
-                      isFavorite(item.id) 
-                        ? 'text-red-500 fill-red-500' 
-                        : 'text-gray-600 hover:text-red-500'
-                    }`} 
+                  <Heart
+                    className={`w-5 h-5 transition-colors ${isFavorite(item.id)
+                      ? 'text-red-500 fill-red-500'
+                      : 'text-gray-600 hover:text-red-500'
+                      }`}
                   />
                 </button>
               </div>
-              
+
               <div className="p-6 flex-1 flex flex-col">
                 <div className="flex items-start justify-between mb-3">
                   <div>
@@ -302,13 +300,12 @@ const Menu = () => {
                     <p className="text-sm text-gray-600">by {item.user?.username || 'Unknown Chef'}</p>
                   </div>
                   <div className="flex items-center space-x-1">
-                    <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                    <span className="text-sm font-medium text-gray-700">{item.rating || 0}</span>
+                    <RatingStars rating={item.averageRating || 0} count={item.reviewCount || 0} size="sm" />
                   </div>
                 </div>
-                
+
                 <DescriptionWithReadMore description={item.description} />
-                
+
                 <div className="flex flex-wrap gap-2 mb-4 mt-auto">
                   {item.tags.map((tag, index) => (
                     <Badge key={index} variant="primary" size="sm">
@@ -316,7 +313,7 @@ const Menu = () => {
                     </Badge>
                   ))}
                 </div>
-                
+
                 <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
                   <div className="flex items-center space-x-1">
                     <Clock className="w-4 h-4" />
@@ -327,16 +324,13 @@ const Menu = () => {
                     <span>{item.serves || 'N/A'}</span>
                   </div>
                 </div>
-                
+
                 <div className="space-y-3 mt-auto">
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <span className="text-xl font-bold text-gray-900">NRs.{item.price.toFixed(2)}</span>
-                      {item.originalPrice && (
-                        <span className="text-base text-gray-500 line-through">NRs.{item.originalPrice.toFixed(2)}</span>
-                      )}
-                    </div>
-                    <p className="text-sm text-gray-500">{item.reviews || 0} reviews</p>
+                  <div className="flex items-center space-x-2">
+                    <span className="text-xl font-bold text-gray-900">NRs.{item.price.toFixed(2)}</span>
+                    {item.originalPrice && (
+                      <span className="text-base text-gray-500 line-through">NRs.{item.originalPrice.toFixed(2)}</span>
+                    )}
                   </div>
                   <Button
                     onClick={() => navigate(`/product/${item.id}`)}
@@ -361,7 +355,7 @@ const Menu = () => {
           </Card>
         )}
       </div>
-    </div>
+    </div >
   );
 };
 

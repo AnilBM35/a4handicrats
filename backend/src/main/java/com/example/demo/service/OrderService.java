@@ -110,7 +110,7 @@ public class OrderService {
         if (user == null) {
             throw new IllegalArgumentException("User not found");
         }
-        return orderRepository.findByUserId(userId);
+        return orderRepository.findByUserIdOrderByOrderDateDesc(userId);
     }
 
     public Order findOrderByTransactionUuid(String transactionUuid) {
@@ -133,10 +133,10 @@ public class OrderService {
         }
         if (status == null) {
             logger.info("Fetching all orders for userId={}", userId);
-            return orderRepository.findByUserId(userId);
+            return orderRepository.findByUserIdOrderByOrderDateDesc(userId);
         }
         logger.info("Fetching orders for userId={} with status={}", userId, status);
-        return orderRepository.findByUserIdAndStatus(userId, status.toUpperCase());
+        return orderRepository.findByUserIdAndStatusOrderByOrderDateDesc(userId, status.toUpperCase());
     }
 
     @Transactional
@@ -256,28 +256,44 @@ public class OrderService {
         if (user == null) {
             throw new IllegalArgumentException("User not found: " + userId);
         }
-        if (!"CHEF".equals(user.getRole())) {
-            throw new IllegalStateException("User must have CHEF role to update order status");
+
+        // Allow both CHEF and ADMIN roles
+        if (!"CHEF".equals(user.getRole()) && !"ADMIN".equals(user.getRole())) {
+            throw new IllegalStateException("User must have CHEF or ADMIN role to update order status");
         }
+
         if (!VALID_STATUSES.contains(status.toUpperCase())) {
             throw new IllegalArgumentException("Invalid status: " + status + ". Allowed values: " + VALID_STATUSES);
         }
 
         String currentStatus = order.getStatus();
-        if ("PLACED".equals(currentStatus) && !"CONFIRMED".equals(status.toUpperCase())) {
-            throw new IllegalStateException("Order in PLACED status can only transition to CONFIRMED");
-        }
-        if ("CONFIRMED".equals(currentStatus) && !"PREPARING".equals(status.toUpperCase())) {
-            throw new IllegalStateException("Order in CONFIRMED status can only transition to PREPARING");
-        }
-        if ("PREPARING".equals(currentStatus) && !"READY".equals(status.toUpperCase())) {
-            throw new IllegalStateException("Order in PREPARING status can only transition to READY");
-        }
-        if ("READY".equals(currentStatus) || "PICKED_UP".equals(currentStatus) || "DELIVERED".equals(currentStatus) || "CANCELLED".equals(currentStatus)) {
-            throw new IllegalStateException("Order in " + currentStatus + " status cannot be updated by chef");
+        String targetStatus = status.toUpperCase();
+
+        // Idempotency: If already in target status, just return
+        if (currentStatus.equals(targetStatus)) {
+            logger.info("Order {} is already in status {}, returning", orderId, targetStatus);
+            return order;
         }
 
-        order.setStatus(status.toUpperCase());
+        if (!"ADMIN".equals(user.getRole())) {
+            if ("PLACED".equals(currentStatus) && !"CONFIRMED".equals(targetStatus)) {
+                throw new IllegalStateException("Order in PLACED status can only transition to CONFIRMED");
+            }
+            if ("CONFIRMED".equals(currentStatus) && !"PREPARING".equals(targetStatus)) {
+                throw new IllegalStateException("Order in CONFIRMED status can only transition to PREPARING");
+            }
+            if ("PREPARING".equals(currentStatus) && !"READY".equals(targetStatus)) {
+                throw new IllegalStateException("Order in PREPARING status can only transition to READY");
+            }
+        }
+        if ("READY".equals(currentStatus) || "PICKED_UP".equals(currentStatus) || "DELIVERED".equals(currentStatus) || "CANCELLED".equals(currentStatus)) {
+            // ADMIN can still override if needed, but for now keep strict for CHEF/standard flow
+            if (!"ADMIN".equals(user.getRole())) {
+                throw new IllegalStateException("Order in " + currentStatus + " status cannot be updated by chef");
+            }
+        }
+
+        order.setStatus(targetStatus);
         return orderRepository.save(order);
     }
 
@@ -369,8 +385,8 @@ public class OrderService {
         if (chef == null) {
             throw new IllegalArgumentException("Chef not found: " + chefId);
         }
-        if (!"CHEF".equals(chef.getRole())) {
-            throw new IllegalStateException("User must have CHEF role to fetch orders");
+        if (!"CHEF".equals(chef.getRole()) && !"ADMIN".equals(chef.getRole())) {
+            throw new IllegalStateException("User must have CHEF or ADMIN role to fetch orders");
         }
         if (status != null && !VALID_STATUSES.contains(status.toUpperCase())) {
             throw new IllegalArgumentException("Invalid status: " + status + ". Allowed values: " + VALID_STATUSES);
@@ -393,7 +409,7 @@ public class OrderService {
         if (!"DELIVERY".equals(user.getRole())) {
             throw new IllegalStateException("User must have DELIVERY role to fetch READY orders");
         }
-        return orderRepository.findByStatus("READY");
+        return orderRepository.findByStatusOrderByOrderDateDesc("READY");
     }
 
     public List<Order> findDeliveryOrdersByStatus(Long userId, String status) {
@@ -411,6 +427,6 @@ public class OrderService {
         if (status == null || !VALID_DELIVERY_STATUSES.contains(status.toUpperCase())) {
             throw new IllegalArgumentException("Invalid status: " + status + ". Allowed values: " + VALID_DELIVERY_STATUSES);
         }
-        return orderRepository.findByStatus(status.toUpperCase());
+        return orderRepository.findByStatusOrderByOrderDateDesc(status.toUpperCase());
     }
 }

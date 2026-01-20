@@ -17,17 +17,19 @@ public class PendingUser {
     private String location;
     private String phoneNumber;
     private String role;
+    private String deliveryImage;
 
     // Constructors
     public PendingUser() {}
 
-    public PendingUser(String email, String username, String password, String location, String phoneNumber, String role) {
+    public PendingUser(String email, String username, String password, String location, String phoneNumber, String role, String deliveryImage) {
         this.email = email;
         this.username = username;
         this.password = password;
         this.location = location;
         this.phoneNumber = phoneNumber;
         this.role = role;
+        this.deliveryImage = deliveryImage;
     }
 
     // Getters and setters
@@ -45,4 +47,6 @@ public class PendingUser {
     public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+    public String getDeliveryImage() { return deliveryImage; }
+    public void setDeliveryImage(String deliveryImage) { this.deliveryImage = deliveryImage; }
 }

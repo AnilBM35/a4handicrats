@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Facebook, Instagram, Twitter, Youtube } from 'lucide-react';
 import Logo from '../ui/Logo';
 
 const Footer = () => {
@@ -14,32 +13,6 @@ const Footer = () => {
             <p className="text-gray-600 text-sm leading-relaxed">
               Premium quality handicraft products. Your trusted source for authentic handmade items.
             </p>
-            <div className="flex space-x-3">
-              <a
-                href="#"
-                className="w-10 h-10 bg-primary-500 rounded-full flex items-center justify-center text-white hover:bg-primary-600 transition-colors duration-200"
-              >
-                <Facebook className="w-5 h-5" />
-              </a>
-              <a
-                href="#"
-                className="w-10 h-10 bg-primary-500 rounded-full flex items-center justify-center text-white hover:bg-primary-600 transition-colors duration-200"
-              >
-                <Instagram className="w-5 h-5" />
-              </a>
-              <a
-                href="#"
-                className="w-10 h-10 bg-primary-500 rounded-full flex items-center justify-center text-white hover:bg-primary-600 transition-colors duration-200"
-              >
-                <Twitter className="w-5 h-5" />
-              </a>
-              <a
-                href="#"
-                className="w-10 h-10 bg-primary-500 rounded-full flex items-center justify-center text-white hover:bg-primary-600 transition-colors duration-200"
-              >
-                <Youtube className="w-5 h-5" />
-              </a>
-            </div>
           </div>
 
           {/* Useful Links */}
@@ -47,22 +20,22 @@ const Footer = () => {
             <h3 className="text-gray-900 font-semibold mb-4">Useful Links</h3>
             <ul className="space-y-2">
               <li>
-                <Link to="/" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
+                <Link to="/about" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
                   About us
                 </Link>
               </li>
               <li>
-                <Link to="/" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
+                <Link to="/events" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
                   Events
                 </Link>
               </li>
               <li>
-                <Link to="/" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
+                <Link to="/blogs" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
                   Blogs
                 </Link>
               </li>
               <li>
-                <Link to="/" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
+                <Link to="/faq" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
                   FAQ
                 </Link>
               </li>
@@ -79,18 +52,13 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/offers" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
-                  Offers
+                <Link to="/bulk-orders" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
+                  Bulk Orders
                 </Link>
               </li>
               <li>
                 <Link to="/products" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
                   All Products
-                </Link>
-              </li>
-              <li>
-                <Link to="/stores" className="text-gray-600 hover:text-primary-600 transition-colors duration-200">
-                  Stores
                 </Link>
               </li>
             </ul>
@@ -116,7 +84,6 @@ const Footer = () => {
                   +64 958 248 966
                 </a>
               </li>
-              <li className="text-gray-600">Social media</li>
             </ul>
           </div>
         </div>

@@ -11,14 +11,18 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Card from '../components/ui/Card';
 import CommentSection from '../components/comments/CommentSection';
+import BulkInquiryModal from '../components/ui/BulkInquiryModal';
+import RatingStars from '../components/common/RatingStars';
+import ReviewForm from '../components/ui/ReviewForm';
+import { Calculator } from 'lucide-react';
 
 const ProductDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { toggleFavorite, isFavorite } = useFavorites();
-  
+
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -27,15 +31,19 @@ const ProductDetail = () => {
   const [quantity, setQuantity] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [carouselIndex, setCarouselIndex] = useState(0);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [reviews, setReviews] = useState([]);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [hasReviewed, setHasReviewed] = useState(false);
 
   // Auto-rotate images every 3 seconds
   useEffect(() => {
-    if (!product || product.images.length <= 1) return;
-    
+    if (!product || !product.images || product.images.length <= 1) return;
+
     const interval = setInterval(() => {
       setSelectedImage((prev) => (prev + 1) % product.images.length);
     }, 3000); // Change image every 3 seconds
-    
+
     return () => clearInterval(interval);
   }, [product]);
 
@@ -46,94 +54,114 @@ const ProductDetail = () => {
     }
   }, [selectedSize]);
 
+  const fetchReviews = React.useCallback(async () => {
+    try {
+      setLoadingReviews(true);
+      const result = await apiService.getProductReviews(id);
+      if (result.status === 'success') {
+        setReviews(result.data || []);
+      }
+
+      if (user?.id) {
+        const statusResult = await apiService.checkUserReviewStatus(user.id, id);
+        if (statusResult.status === 'success') {
+          setHasReviewed(statusResult.hasReviewed);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching reviews:', err);
+    } finally {
+      setLoadingReviews(false);
+    }
+  }, [id, user]);
+
+  const fetchRelatedProducts = React.useCallback(async (category) => {
+    try {
+      const response = await apiService.getAllProducts();
+      const items = Array.isArray(response?.data?.data)
+        ? response.data.data
+        : Array.isArray(response)
+          ? response
+          : [];
+
+      const otherProducts = items.filter(item => item.id !== parseInt(id));
+      const sameCategory = otherProducts.filter(item => item.category === category);
+      const differentCategory = otherProducts.filter(item => item.category !== category);
+
+      const combined = [
+        ...sameCategory.sort(() => 0.5 - Math.random()).slice(0, 6),
+        ...differentCategory.sort(() => 0.5 - Math.random()).slice(0, 6)
+      ].map(item => ({
+        ...item,
+        image: imagePathService.getImageUrl(item.imagePath)
+      }));
+
+      setRelatedProducts(combined);
+      setCarouselIndex(0);
+    } catch (err) {
+      console.error('Error fetching related products:', err);
+    }
+  }, [id]);
+
+  const fetchProductData = React.useCallback(async () => {
+    try {
+      setLoading(true);
+      const response = await apiService.getProductById(id);
+      const productData = response?.data || response;
+
+      const images = productData.imagePaths
+        ? productData.imagePaths.map(path => imagePathService.getImageUrl(path))
+        : [imagePathService.getImageUrl(productData.imagePath || productData.image)];
+
+      const sizes = productData.sizes ?
+        (typeof productData.sizes === 'string' ? JSON.parse(productData.sizes) : productData.sizes)
+        : {
+          S: { available: false, stock: 0 },
+          M: { available: false, stock: 0 },
+          L: { available: false, stock: 0 }
+        };
+
+      setProduct({
+        ...productData,
+        images,
+        sizes,
+        tags: productData.tags || []
+      });
+
+      const availableSizes = Object.entries(sizes)
+        .filter(([_, sizeData]) => sizeData.available && sizeData.stock > 0)
+        .map(([size]) => size);
+
+      if (availableSizes.length > 0) {
+        setSelectedSize(availableSizes[0]);
+      }
+
+      fetchRelatedProducts(productData.category);
+      fetchReviews();
+
+    } catch (err) {
+      console.error('Error fetching product:', err);
+      setError(err.message || 'Failed to load product');
+    } finally {
+      setLoading(false);
+    }
+  }, [id, fetchRelatedProducts, fetchReviews]);
+
   useEffect(() => {
-    // Reset states when ID changes
     setSelectedImage(0);
     setSelectedSize('');
     setQuantity(1);
     setCarouselIndex(0);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    
-    const fetchProduct = async () => {
-      try {
-        setLoading(true);
-        const response = await apiService.getProductById(id);
-        const productData = response?.data || response;
-        
-        // Process images
-        const images = productData.imagePaths 
-          ? productData.imagePaths.map(path => imagePathService.getImageUrl(path))
-          : [imagePathService.getImageUrl(productData.imagePath || productData.image)];
-        
-        // Process sizes
-        const sizes = productData.sizes ? 
-          (typeof productData.sizes === 'string' ? JSON.parse(productData.sizes) : productData.sizes)
-          : {
-            S: { available: false, stock: 0 },
-            M: { available: false, stock: 0 },
-            L: { available: false, stock: 0 }
-          };
-        
-        setProduct({
-          ...productData,
-          images,
-          sizes,
-          tags: productData.tags || []
-        });
-        
-        // Auto-select first available size
-        const availableSizes = Object.entries(sizes)
-          .filter(([_, sizeData]) => sizeData.available && sizeData.stock > 0)
-          .map(([size]) => size);
-        
-        if (availableSizes.length > 0) {
-          setSelectedSize(availableSizes[0]);
-        }
-        
-        // Fetch related products
-        fetchRelatedProducts(productData.category);
-        
-      } catch (err) {
-        console.error('Error fetching product:', err);
-        setError(err.message || 'Failed to load product');
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    const fetchRelatedProducts = async (category) => {
-      try {
-        const response = await apiService.getAllProducts();
-        const items = Array.isArray(response?.data?.data)
-          ? response.data.data
-          : Array.isArray(response)
-          ? response
-          : [];
-        
-        // Filter by same category, exclude current product
-        const related = items
-          .filter(item => item.category === category && item.id !== parseInt(id))
-          .map(item => ({
-            ...item,
-            image: imagePathService.getImageUrl(item.imagePath)
-          }));
-        
-        setRelatedProducts(related);
-        setCarouselIndex(0); // Reset carousel to start
-      } catch (err) {
-        console.error('Error fetching related products:', err);
-      }
-    };
-    
-    fetchProduct();
-  }, [id]);
+    fetchProductData();
+  }, [id, fetchProductData]);
 
   const handleQuantityChange = (change) => {
     const newQuantity = quantity + change;
-    const maxStock = selectedSize && product?.sizes?.[selectedSize]?.stock 
-      ? product.sizes[selectedSize].stock 
+    const maxStock = selectedSize && product?.sizes?.[selectedSize]?.stock
+      ? product.sizes[selectedSize].stock
       : 10;
-    
+
     if (newQuantity >= 1 && newQuantity <= maxStock) {
       setQuantity(newQuantity);
     }
@@ -146,12 +174,12 @@ const ProductDetail = () => {
       setTimeout(() => navigate('/login'), 1500);
       return;
     }
-    
+
     if (!selectedSize) {
       toast.error('Please select a size', { autoClose: 3000 });
       return;
     }
-    
+
     try {
       await addToCart({ ...product, selectedSize, quantity });
     } catch (err) {
@@ -162,15 +190,15 @@ const ProductDetail = () => {
   // Carousel navigation
   const itemsPerPage = 4;
   const maxIndex = Math.max(0, relatedProducts.length - itemsPerPage);
-  
+
   const handlePrevious = () => {
     setCarouselIndex(prev => Math.max(0, prev - 1));
   };
-  
+
   const handleNext = () => {
     setCarouselIndex(prev => Math.min(maxIndex, prev + 1));
   };
-  
+
   const visibleProducts = relatedProducts.slice(carouselIndex, carouselIndex + itemsPerPage);
 
   if (loading) {
@@ -243,16 +271,15 @@ const ProductDetail = () => {
                   {product.discountPercentage}% OFF
                 </Badge>
               )}
-              <button 
+              <button
                 onClick={() => product && toggleFavorite(product)}
                 className="absolute top-6 right-6 w-12 h-12 bg-white rounded-full flex items-center justify-center hover:bg-gray-100 transition-colors shadow-md"
               >
-                <Heart 
-                  className={`w-6 h-6 transition-colors ${
-                    product && isFavorite(product.id) 
-                      ? 'text-red-500 fill-red-500' 
-                      : 'text-gray-600 hover:text-red-500'
-                  }`} 
+                <Heart
+                  className={`w-6 h-6 transition-colors ${product && isFavorite(product.id)
+                    ? 'text-red-500 fill-red-500'
+                    : 'text-gray-600 hover:text-red-500'
+                    }`}
                 />
               </button>
             </div>
@@ -264,11 +291,10 @@ const ProductDetail = () => {
                   <button
                     key={idx}
                     onClick={() => setSelectedImage(idx)}
-                    className={`relative bg-white rounded-xl overflow-hidden aspect-square border-4 transition-all shadow-md hover:shadow-lg ${
-                      selectedImage === idx
-                        ? 'border-blue-600 ring-4 ring-blue-200'
-                        : 'border-transparent hover:border-gray-300'
-                    }`}
+                    className={`relative bg-white rounded-xl overflow-hidden aspect-square border-4 transition-all shadow-md hover:shadow-lg ${selectedImage === idx
+                      ? 'border-blue-600 ring-4 ring-blue-200'
+                      : 'border-transparent hover:border-gray-300'
+                      }`}
                   >
                     <img
                       src={img}
@@ -294,23 +320,11 @@ const ProductDetail = () => {
             <div>
               <h1 className="text-4xl font-bold text-gray-900 mb-3">{product.name}</h1>
               <div className="flex items-center space-x-4">
-                <div className="flex items-center space-x-2">
-                  <div className="flex items-center space-x-1">
-                    {[...Array(5)].map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`w-5 h-5 ${
-                          i < Math.floor(product.rating || 4.8)
-                            ? 'fill-yellow-400 text-yellow-400'
-                            : 'text-gray-300'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-lg font-semibold text-gray-700">{product.rating || 4.8}</span>
-                </div>
-                <span className="text-gray-400">|</span>
-                <span className="text-gray-600">{product.reviews || 0} reviews</span>
+                <RatingStars
+                  rating={product.averageRating || 0}
+                  count={product.reviewCount || 0}
+                  size="lg"
+                />
               </div>
             </div>
 
@@ -355,19 +369,18 @@ const ProductDetail = () => {
                 {['S', 'M', 'L'].map(size => {
                   const isAvailable = availableSizes.includes(size);
                   const stock = product.sizes?.[size]?.stock || 0;
-                  
+
                   return (
                     <button
                       key={size}
                       onClick={() => isAvailable && setSelectedSize(size)}
                       disabled={!isAvailable}
-                      className={`py-4 px-6 rounded-xl font-bold text-lg transition-all border-2 ${
-                        selectedSize === size
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-lg'
-                          : isAvailable
+                      className={`py-4 px-6 rounded-xl font-bold text-lg transition-all border-2 ${selectedSize === size
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-lg'
+                        : isAvailable
                           ? 'bg-white text-gray-700 border-gray-300 hover:border-blue-600 hover:shadow-md'
                           : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed line-through'
-                      }`}
+                        }`}
                     >
                       <div>{size}</div>
                       {isAvailable && stock < 10 && (
@@ -437,6 +450,14 @@ const ProductDetail = () => {
                 <ShoppingCart className="w-6 h-6" />
                 <span>Add to Cart</span>
               </Button>
+              <Button
+                variant="outline"
+                onClick={() => setIsBulkModalOpen(true)}
+                className="w-full flex items-center justify-center space-x-3 py-4 text-lg font-bold border-2 border-blue-100 text-blue-600 hover:bg-blue-50"
+              >
+                <Calculator className="w-5 h-5" />
+                <span>Request Bulk Quote</span>
+              </Button>
               {!selectedSize && (
                 <p className="text-sm text-red-600 text-center">Please select a size to continue</p>
               )}
@@ -471,7 +492,7 @@ const ProductDetail = () => {
           <div className="mt-16">
             <div className="flex items-center justify-between mb-8">
               <h2 className="text-3xl font-bold text-gray-900">You May Also Like</h2>
-              
+
               {/* Navigation Arrows */}
               {relatedProducts.length > itemsPerPage && (
                 <div className="flex items-center space-x-2">
@@ -495,7 +516,7 @@ const ProductDetail = () => {
 
             {/* Carousel Container */}
             <div className="relative overflow-hidden">
-              <div 
+              <div
                 className="flex transition-transform duration-500 ease-in-out gap-6"
                 style={{ transform: `translateX(-${carouselIndex * (100 / itemsPerPage)}%)` }}
               >
@@ -522,19 +543,18 @@ const ProductDetail = () => {
                             {item.discountPercentage}% OFF
                           </Badge>
                         )}
-                        <button 
+                        <button
                           onClick={(e) => {
                             e.stopPropagation();
                             toggleFavorite(item);
                           }}
                           className="absolute top-3 right-3 w-8 h-8 bg-white/90 rounded-full flex items-center justify-center hover:bg-white transition-colors duration-200"
                         >
-                          <Heart 
-                            className={`w-4 h-4 transition-colors ${
-                              isFavorite(item.id) 
-                                ? 'text-red-500 fill-red-500' 
-                                : 'text-gray-600 hover:text-red-500'
-                            }`} 
+                          <Heart
+                            className={`w-4 h-4 transition-colors ${isFavorite(item.id)
+                              ? 'text-red-500 fill-red-500'
+                              : 'text-gray-600 hover:text-red-500'
+                              }`}
                           />
                         </button>
                       </div>
@@ -559,10 +579,92 @@ const ProductDetail = () => {
         )}
 
         {/* Comment Section */}
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pb-12 border-b">
           <CommentSection productId={parseInt(id)} />
         </div>
+
+        {/* Reviews Section */}
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 mb-12">
+          <h2 className="text-3xl font-bold text-gray-900 mb-8 text-center">Customer Reviews</h2>
+
+          {/* Direct Rating Form */}
+          {user ? (
+            !hasReviewed ? (
+              <ReviewForm
+                productId={id}
+                userId={user.id}
+                onReviewSubmitted={() => {
+                  setHasReviewed(true);
+                  // Refresh product data and reviews using the fetchProductData logic
+                  fetchProductData();
+                }}
+              />
+            ) : (
+              <div className="bg-green-50 border border-green-100 text-green-700 px-6 py-5 rounded-2xl mb-8 flex items-center shadow-sm">
+                <div className="bg-green-100 p-2 rounded-full mr-4">
+                  <Star className="w-6 h-6 text-green-600 fill-current" />
+                </div>
+                <div>
+                  <p className="font-bold text-lg">Thank you for your review!</p>
+                  <p className="text-sm opacity-90">Every piece of feedback helps us improve our handcrafted collection.</p>
+                </div>
+              </div>
+            )
+          ) : (
+            <div className="bg-blue-50 border border-blue-100 text-blue-700 px-6 py-5 rounded-2xl mb-8 flex items-center justify-between shadow-sm">
+              <div className="flex items-center">
+                <div className="bg-blue-100 p-2 rounded-full mr-4">
+                  <Shield className="w-6 h-6 text-blue-600" />
+                </div>
+                <p className="font-semibold">Sign in to share your experience with this product.</p>
+              </div>
+              <Button onClick={() => navigate('/login')} variant="secondary" size="sm" className="bg-white text-blue-600 border-blue-100">
+                Login to Rate
+              </Button>
+            </div>
+          )}
+
+          {loadingReviews ? (
+            <div className="text-center py-8">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+              <p className="mt-4 text-gray-600">Loading reviews...</p>
+            </div>
+          ) : reviews.length > 0 ? (
+            <div className="space-y-6">
+              {reviews.map((review) => (
+                <Card key={review.id} className="p-6">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center font-bold text-blue-600">
+                        {review.user?.username?.charAt(0).toUpperCase() || 'U'}
+                      </div>
+                      <div>
+                        <p className="font-bold text-gray-900">{review.user?.username || 'Verified Customer'}</p>
+                        <p className="text-sm text-gray-500">
+                          {new Date(review.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                    <RatingStars rating={review.rating} size="sm" />
+                  </div>
+                  <p className="text-gray-700 leading-relaxed italic">"{review.content}"</p>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-12 bg-white rounded-2xl shadow-sm border-2 border-dashed border-gray-200">
+              <Star className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-gray-900 mb-1">No Reviews Yet</h3>
+              <p className="text-gray-500">Be the first to rate this product after your purchase!</p>
+            </div>
+          )}
+        </div>
       </div>
+      <BulkInquiryModal
+        isOpen={isBulkModalOpen}
+        onClose={() => setIsBulkModalOpen(false)}
+        product={product}
+      />
     </div>
   );
 };

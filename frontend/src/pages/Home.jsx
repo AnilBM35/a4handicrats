@@ -25,9 +25,9 @@ const Home = () => {
   // Check for unauthorized access error from route protection
   useEffect(() => {
     if (location.state?.error) {
-      toast.error(location.state.error, { 
+      toast.error(location.state.error, {
         autoClose: 4000,
-        position: 'top-center' 
+        position: 'top-center'
       });
       // Clear the error from location state
       navigate(location.pathname, { replace: true, state: {} });
@@ -43,9 +43,9 @@ const Home = () => {
         const items = Array.isArray(response?.data?.data)
           ? response.data.data
           : Array.isArray(response)
-          ? response
-          : [];
-        
+            ? response
+            : [];
+
         // Get only first 4 products as featured
         const featured = items.slice(0, 4).map(item => ({
           id: item.id,
@@ -59,7 +59,7 @@ const Home = () => {
           serves: item.material || 'Premium Quality',
           description: item.description
         }));
-        
+
         setFeaturedItems(featured);
       } catch (err) {
         console.error('Error fetching products:', err);
@@ -94,7 +94,7 @@ const Home = () => {
       }, 1500);
       return;
     }
-    
+
     try {
       // CartContext will handle adding to cart
       await addToCart(item);
@@ -106,30 +106,30 @@ const Home = () => {
 
   const specialOffers = [
     {
-      title: 'Festival Collection',
-      description: '3 Traditional Hats Bundle - Dhaka, Bhadgaule & Sherpa',
+      title: 'Our Collection',
+      description: 'Explore our entire range of premium handcrafted products.',
       originalPrice: 1500.00,
       discountedPrice: 1099.00,
       discount: 27,
-      category: 'festival',
+      link: '/products',
       image: 'https://images.unsplash.com/photo-1529958030586-3aae4ca485ff?auto=format&fit=crop&w=400'
     },
     {
-      title: 'Winter Special',
-      description: 'Premium Woolen Hat + Scarf Combo',
-      originalPrice: 800.00,
-      discountedPrice: 599.00,
+      title: 'Authentic Materials',
+      description: 'Learn about the organic materials used in our traditional crafts.',
+      originalPrice: 1200.00,
+      discountedPrice: 899.00,
       discount: 25,
-      category: 'winter',
+      link: '/categories',
       image: 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?auto=format&fit=crop&w=400'
     },
     {
-      title: 'First Order 50% Off',
-      description: 'New customers get 50% discount on first purchase',
-      originalPrice: 600.00,
-      discountedPrice: 300.00,
-      discount: 50,
-      category: 'first-order',
+      title: 'Bulk & Wholesale',
+      description: 'Place a bulk order to get significant discounts on large quantities.',
+      originalPrice: 5000.00,
+      discountedPrice: 3499.00,
+      discount: 30,
+      link: '/bulk-orders',
       image: 'https://images.unsplash.com/photo-1514327605112-b887c0e61c0a?auto=format&fit=crop&w=400'
     }
   ];
@@ -137,9 +137,9 @@ const Home = () => {
   return (
     <div className="bg-white">
       {banner.show && (
-        <Banner 
-          type={banner.type} 
-          message={banner.message} 
+        <Banner
+          type={banner.type}
+          message={banner.message}
           onClose={() => setBanner({ show: false, type: '', message: '' })}
         />
       )}
@@ -161,11 +161,11 @@ const Home = () => {
                   </span>
                 </h1>
                 <p className="text-xl text-gray-600 leading-relaxed max-w-xl">
-                  Discover unique, handcrafted products with premium quality. 
+                  Discover unique, handcrafted products with premium quality.
                   Each piece is carefully selected for excellence.
                 </p>
               </div>
-              
+
               <div className="flex flex-wrap gap-4">
                 <Link to="/products">
                   <Button size="lg" className="group">
@@ -193,9 +193,9 @@ const Home = () => {
 
             <div className="relative lg:h-[600px] animate-slide-in">
               <div className="relative z-10 rounded-3xl overflow-hidden shadow-2xl">
-                <img 
-                  src="https://images.unsplash.com/photo-1529958030586-3aae4ca485ff?auto=format&fit=crop&w=800" 
-                  alt="Traditional Handicraft Hats" 
+                <img
+                  src="https://images.unsplash.com/photo-1529958030586-3aae4ca485ff?auto=format&fit=crop&w=800"
+                  alt="Traditional Handicraft Hats"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -239,34 +239,33 @@ const Home = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {featuredItems.map((item) => (
                 <Card key={item.id} className="group hover:shadow-2xl transition-shadow duration-300">
-                  <div 
+                  <div
                     className="relative overflow-hidden rounded-t-2xl cursor-pointer"
                     onClick={() => handleProductClick(item)}
                   >
-                    <img 
-                      src={item.image} 
+                    <img
+                      src={item.image}
                       alt={item.name}
                       className="w-full h-64 object-cover group-hover:scale-110 transition-transform duration-500"
                     />
-                    <Badge 
-                      variant="success" 
+                    <Badge
+                      variant="success"
                       className="absolute top-4 left-4"
                     >
                       {Math.round((1 - item.price / item.originalPrice) * 100)}% OFF
                     </Badge>
-                    <button 
+                    <button
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleFavorite(item);
                       }}
                       className="absolute top-4 right-4 w-10 h-10 bg-white/90 rounded-full flex items-center justify-center hover:bg-white transition-colors duration-200"
                     >
-                      <Heart 
-                        className={`w-5 h-5 transition-colors ${
-                          isFavorite(item.id) 
-                            ? 'text-red-500 fill-red-500' 
-                            : 'text-gray-600 hover:text-red-500'
-                        }`} 
+                      <Heart
+                        className={`w-5 h-5 transition-colors ${isFavorite(item.id)
+                          ? 'text-red-500 fill-red-500'
+                          : 'text-gray-600 hover:text-red-500'
+                          }`}
                       />
                     </button>
                   </div>
@@ -274,10 +273,10 @@ const Home = () => {
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <h3 className="text-xl font-bold text-gray-900 mb-2">{item.name}</h3>
-                    <p className="text-sm text-gray-600 flex items-center gap-2">
-                      <Scissors size={16} className="text-blue-600" />
-                      {item.chef}
-                    </p>
+                        <p className="text-sm text-gray-600 flex items-center gap-2">
+                          <Scissors size={16} className="text-blue-600" />
+                          {item.chef}
+                        </p>
                       </div>
                       <div className="flex items-center gap-1 bg-blue-50 px-3 py-1 rounded-full">
                         <Star size={16} className="fill-yellow-400 text-yellow-400" />
@@ -301,7 +300,7 @@ const Home = () => {
                         <span className="text-2xl font-bold text-gray-900">Rs. {item.price.toFixed(2)}</span>
                         <span className="text-sm text-gray-400 line-through">Rs. {item.originalPrice.toFixed(2)}</span>
                       </div>
-                      <Button 
+                      <Button
                         onClick={() => navigate(`/product/${item.id}`)}
                         className="group"
                       >
@@ -339,20 +338,14 @@ const Home = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {specialOffers.map((offer, index) => (
-              <Card 
-                key={index} 
+              <Card
+                key={index}
                 className="group hover:shadow-2xl transition-shadow duration-300 relative overflow-hidden cursor-pointer"
-                onClick={() => navigate(`/offers?category=${offer.category}`)}
+                onClick={() => navigate(offer.link)}
               >
-                <Badge 
-                  variant="danger" 
-                  className="absolute top-4 right-4 z-10"
-                >
-                  {offer.discount}% OFF
-                </Badge>
                 <div className="relative overflow-hidden rounded-t-2xl">
-                  <img 
-                    src={offer.image} 
+                  <img
+                    src={offer.image}
                     alt={offer.title}
                     className="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-500"
                   />
@@ -360,19 +353,15 @@ const Home = () => {
                 <div className="p-6 space-y-4">
                   <h3 className="text-xl font-bold text-gray-900">{offer.title}</h3>
                   <p className="text-sm text-gray-600">{offer.description}</p>
-                  <div className="flex items-baseline gap-2 pt-2">
-                    <span className="text-2xl font-bold text-gray-900">Rs. {offer.discountedPrice.toFixed(2)}</span>
-                    <span className="text-sm text-gray-400 line-through">Rs. {offer.originalPrice.toFixed(2)}</span>
-                  </div>
-                  <Button 
-                    variant="primary" 
+                  <Button
+                    variant="primary"
                     className="w-full group"
                     onClick={(e) => {
                       e.stopPropagation();
-                      navigate(`/offers?category=${offer.category}`);
+                      navigate(offer.link);
                     }}
                   >
-                    Shop Now
+                    Explore Now
                     <ArrowRight className="ml-2 group-hover:translate-x-1 transition-transform" size={18} />
                   </Button>
                 </div>
@@ -395,7 +384,7 @@ const Home = () => {
                 Quick and reliable delivery to your doorstep
               </p>
             </div>
-            
+
             <div className="text-center group">
               <div className="inline-flex items-center justify-center w-20 h-20 bg-indigo-100 rounded-2xl mb-6 group-hover:scale-110 transition-transform">
                 <Shield className="text-indigo-600" size={32} />
@@ -405,7 +394,7 @@ const Home = () => {
                 100% genuine products with quality guarantee
               </p>
             </div>
-            
+
             <div className="text-center group">
               <div className="inline-flex items-center justify-center w-20 h-20 bg-blue-100 rounded-2xl mb-6 group-hover:scale-110 transition-transform">
                 <Heart className="text-blue-600" size={32} />

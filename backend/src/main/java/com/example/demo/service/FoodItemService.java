@@ -22,7 +22,7 @@ public class FoodItemService {
     }
 
     public List<FoodItem> getAllFoods() {
-        return foodItemRepository.findAll();
+        return foodItemRepository.findAllActive();
     }
 
     public List<FoodItem> searchFoods(Boolean available, String name, Double minPrice, Double maxPrice,
@@ -73,7 +73,8 @@ public class FoodItemService {
     }
 
     public void deleteById(Long id) {
-        foodItemRepository.deleteById(id);
+        System.out.println("CRITICAL DEBUG: FoodItemService.deleteById (Manual Soft Delete) called for id: " + id);
+        foodItemRepository.softDelete(id);
     }
 
     public List<FoodItem> findByTag(String tag) {

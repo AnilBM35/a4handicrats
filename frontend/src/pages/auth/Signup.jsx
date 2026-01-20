@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Mail, Lock, User, MapPin, Phone, ShoppingBag } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User, MapPin, Phone, ShoppingBag, Image, Trash2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Card from '../../components/ui/Card';
@@ -23,6 +23,8 @@ const Signup = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [locationLoading, setLocationLoading] = useState(false);
+  const [deliveryImage, setDeliveryImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
   const navigate = useNavigate();
   const { login } = useAuth();
 
@@ -31,6 +33,18 @@ const Signup = () => {
       ...prev,
       [e.target.name]: e.target.value,
     }));
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setDeliveryImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const getCurrentLocation = async () => {
@@ -60,7 +74,7 @@ const Signup = () => {
         ...prev,
         location: locationName,
       }));
-      
+
       // Optional: Show success message
       console.log('Location retrieved:', locationName);
     } catch (err) {
@@ -96,28 +110,64 @@ const Signup = () => {
     setError(null);
 
     try {
-      const userData = {
-        email: formData.email,
-        password: formData.password,
-        username: formData.username,
-        location: formData.location,
-        phoneNumber: formData.phoneNumber,
-        role: formData.role,
-      };
-      await apiService.register(userData);
-      // Store user data temporarily for OTP verification
-      // Don't call login() yet - we don't have a valid user ID or token
-      const tempUser = {
-        username: userData.username,
-        email: userData.email,
-        role: userData.role,
-      };
-      localStorage.setItem('tempUser', JSON.stringify(tempUser));
-      toast.success('Registration successful! Please check your email for OTP.', {
-        position: 'top-right',
-        autoClose: 3000,
-      });
-      navigate('/otp');
+      const isDelivery = formData.role === 'DELIVERY';
+
+      if (isDelivery && !deliveryImage) {
+        setError('Please upload your identification image');
+        toast.error('Identification image is required for delivery personnel', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
+        setIsLoading(false);
+        return;
+      }
+
+      let submissionData;
+      if (isDelivery) {
+        submissionData = new FormData();
+        const userData = {
+          email: formData.email,
+          password: formData.password,
+          username: formData.username,
+          location: formData.location,
+          phoneNumber: formData.phoneNumber,
+          role: formData.role,
+        };
+        submissionData.append('user', JSON.stringify(userData));
+        submissionData.append('deliveryImage', deliveryImage);
+      } else {
+        submissionData = {
+          email: formData.email,
+          password: formData.password,
+          username: formData.username,
+          location: formData.location,
+          phoneNumber: formData.phoneNumber,
+          role: formData.role,
+        };
+      }
+
+      const response = await apiService.register(submissionData);
+
+      if (isDelivery) {
+        toast.success('Registration submitted! Please wait for admin approval. You will be notified via email.', {
+          position: 'top-right',
+          autoClose: 5000,
+        });
+        navigate('/');
+      } else {
+        // Store user data temporarily for OTP verification
+        const tempUser = {
+          username: formData.username,
+          email: formData.email,
+          role: formData.role,
+        };
+        localStorage.setItem('tempUser', JSON.stringify(tempUser));
+        toast.success('Registration successful! Please check your email for OTP.', {
+          position: 'top-right',
+          autoClose: 3000,
+        });
+        navigate('/otp');
+      }
     } catch (err) {
       const errorMsg = err.message || 'Registration failed. Please try again.';
       setError(errorMsg);
@@ -136,9 +186,9 @@ const Signup = () => {
         <div className="text-center">
           <div className="mb-8">
             <div className="w-28 h-28 bg-gradient-to-br from-blue-100 to-indigo-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg overflow-hidden p-4">
-              <img 
-                src="/logo.png" 
-                alt="A4 Handicraft Logo" 
+              <img
+                src="/logo.png"
+                alt="A4 Handicraft Logo"
                 className="w-full h-full object-contain"
                 onError={(e) => {
                   // Fallback if logo not found - show "A4" text
@@ -286,6 +336,50 @@ const Signup = () => {
                   <ShoppingBag className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                 </div>
               </div>
+
+              {formData.role === 'DELIVERY' && (
+                <div className="space-y-4 pt-2">
+                  <label className="block text-sm font-medium text-gray-700">
+                    Upload Your Identification
+                  </label>
+                  <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 hover:border-blue-500 transition-colors duration-200 bg-gray-50">
+                    {imagePreview ? (
+                      <div className="relative w-full aspect-video">
+                        <img
+                          src={imagePreview}
+                          alt="Preview"
+                          className="w-full h-full object-cover rounded-lg"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeliveryImage(null);
+                            setImagePreview(null);
+                          }}
+                          className="absolute top-2 right-2 bg-red-500 text-white p-1 rounded-full hover:bg-red-600 shadow-md"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className="cursor-pointer flex flex-col items-center">
+                        <Image className="w-12 h-12 text-gray-400 mb-2" />
+                        <span className="text-sm text-gray-600">Click to upload image</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageChange}
+                          className="hidden"
+                          required={formData.role === 'DELIVERY'}
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    This image will be used for admin verification and your profile.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center">
